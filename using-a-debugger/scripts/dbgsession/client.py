@@ -13,7 +13,9 @@ def _read_port(session_dir: Path, retries: int = 50, interval: float = 0.1) -> i
             if text:
                 return int(text)
         time.sleep(interval)
-    raise TimeoutError(f"port file not found after {retries * interval:.1f}s: {port_file}")
+    raise TimeoutError(
+        f"port file not found after {retries * interval:.1f}s: {port_file}"
+    )
 
 
 def send_verb(session_dir: Path, verb_line: str) -> str:

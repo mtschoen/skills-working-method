@@ -1,6 +1,8 @@
 """Hand-rolled GDB/MI output record parser (stdlib only, no pygdbmi)."""
 
-_KEPT_FIELDS = frozenset({"reason", "name", "value", "type", "msg", "bkpt", "frame", "thread-id"})
+_KEPT_FIELDS = frozenset(
+    {"reason", "name", "value", "type", "msg", "bkpt", "frame", "thread-id"}
+)
 
 _RESULT_KINDS = {"^": "result", "*": "async", "=": "async"}
 _STREAM_PREFIXES = {"~", "@", "&"}

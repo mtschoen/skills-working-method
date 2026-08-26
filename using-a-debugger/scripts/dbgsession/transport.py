@@ -66,7 +66,9 @@ class PtyTransport(Transport):
 
         self.master, slave = pty.openpty()
         self._master_closed = False
-        self.p = subprocess.Popen(argv, stdin=slave, stdout=slave, stderr=slave, close_fds=True)
+        self.p = subprocess.Popen(
+            argv, stdin=slave, stdout=slave, stderr=slave, close_fds=True
+        )
         os.close(slave)
 
     def write(self, s):

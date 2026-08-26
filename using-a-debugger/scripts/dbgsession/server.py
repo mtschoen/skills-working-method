@@ -87,13 +87,17 @@ class Server:
                 conn.sendall((response + "\n").encode())
 
 
-def _make_backend(debugger: str, program: str, program_args: list, debugger_path: str | None):
+def _make_backend(
+    debugger: str, program: str, program_args: list, debugger_path: str | None
+):
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from backends.lldb_cli import LldbCliBackend
     from backends.mi import MiBackend
 
     backend_table = {
-        "netcoredbg": lambda: MiBackend("netcoredbg", "pipe", program, program_args, debugger_path),
+        "netcoredbg": lambda: MiBackend(
+            "netcoredbg", "pipe", program, program_args, debugger_path
+        ),
         "gdb": lambda: MiBackend(
             "gdb",
             "pty" if os.name != "nt" else "pipe",
@@ -101,7 +105,9 @@ def _make_backend(debugger: str, program: str, program_args: list, debugger_path
             program_args,
             debugger_path,
         ),
-        "lldb": lambda: LldbCliBackend("lldb", "pipe", program, program_args, debugger_path),
+        "lldb": lambda: LldbCliBackend(
+            "lldb", "pipe", program, program_args, debugger_path
+        ),
     }
     if debugger in backend_table:
         return backend_table[debugger]()
@@ -121,7 +127,9 @@ def run_server_child(args) -> None:
     session_dir = Path(tempfile.gettempdir()) / "dbg-session" / args.session
     session_dir.mkdir(parents=True, exist_ok=True)
     debugger_path = args.debugger_path or discovery.find_debugger(args.debugger)
-    backend = _make_backend(args.debugger, args.program, args.program_args or [], debugger_path)
+    backend = _make_backend(
+        args.debugger, args.program, args.program_args or [], debugger_path
+    )
     backend.start()
     server = Server(backend, session_dir)
     server.serve_forever()
