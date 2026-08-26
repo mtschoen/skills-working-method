@@ -72,9 +72,7 @@ def test_start_reraises_original_error_when_close_also_fails(monkeypatch):
 )
 def test_netcoredbg_live_session_reads_locals():
     d = Path(tempfile.mkdtemp())
-    subprocess.run(
-        ["dotnet", "new", "console", "-o", str(d)], check=True, capture_output=True
-    )
+    subprocess.run(["dotnet", "new", "console", "-o", str(d)], check=True, capture_output=True)
     (d / "Program.cs").write_text(
         textwrap.dedent(
             """
@@ -83,9 +81,7 @@ def test_netcoredbg_live_session_reads_locals():
             """
         )
     )
-    subprocess.run(
-        ["dotnet", "build", "-c", "Debug"], cwd=d, check=True, capture_output=True
-    )
+    subprocess.run(["dotnet", "build", "-c", "Debug"], cwd=d, check=True, capture_output=True)
     dll = next(d.glob("bin/Debug/net*/*.dll"))
     backend = MiBackend("netcoredbg", "pipe", "dotnet", [str(dll)], NETCOREDBG)
     backend.start()

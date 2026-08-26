@@ -66,9 +66,7 @@ def test_start_reraises_original_error_when_close_also_fails(monkeypatch):
     assert backend._transport is None
 
 
-@pytest.mark.skipif(
-    not LLDB or not shutil.which("clang++"), reason="needs working lldb + clang++"
-)
+@pytest.mark.skipif(not LLDB or not shutil.which("clang++"), reason="needs working lldb + clang++")
 def test_lldb_live_session_reads_locals():
     d = Path(tempfile.mkdtemp())
     (d / "hello.cpp").write_text(

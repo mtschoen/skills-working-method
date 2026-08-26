@@ -35,9 +35,7 @@ def test_lldb_health_check_rejects_bad_candidate(tmp_path, monkeypatch):
     else:
         bad_lldb = tmp_path / "lldb"
         bad_lldb.write_text("#!/usr/bin/env python3\nimport sys\nsys.exit(1)\n")
-        bad_lldb.chmod(
-            bad_lldb.stat().st_mode | stat.S_IEXEC | stat.S_IXGRP | stat.S_IXOTH
-        )
+        bad_lldb.chmod(bad_lldb.stat().st_mode | stat.S_IEXEC | stat.S_IXGRP | stat.S_IXOTH)
 
     monkeypatch.setenv("LLDB", str(bad_lldb))
     monkeypatch.delenv("LOCALAPPDATA", raising=False)
@@ -73,9 +71,7 @@ def test_lldb_finds_llvm_program_files(tmp_path, monkeypatch):
     assert discovery._find_lldb() == str(lldb_exe)
 
 
-@pytest.mark.skipif(
-    os.name != "nt", reason="lldb discovery integration is Windows-only"
-)
+@pytest.mark.skipif(os.name != "nt", reason="lldb discovery integration is Windows-only")
 def test_lldb_discoverable_on_windows():
     result = find_debugger("lldb")
     assert result is not None, "expected find_debugger('lldb') to find a working lldb"
