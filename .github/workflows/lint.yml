@@ -58,11 +58,12 @@ jobs:
         working-directory: pushback
         run: |
           ruff check evals/
+          ruff format --check evals/
       - name: pushback pytest (allow exit 5 = no tests yet)
         working-directory: pushback
         run: |
           set +e
-          pytest evals/
+          pytest evals/ --ignore=evals/ab/fixtures
           rc=$?
           if [ $rc -eq 0 ] || [ $rc -eq 5 ]; then exit 0; fi
           exit $rc
