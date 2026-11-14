@@ -82,7 +82,15 @@ of every sighting. Incident report: what happened, where, when.
   its mechanism issue" is a complete answer.
 - **Decision:** the one question a human must answer before work
   starts, or "None" when the next step is unambiguous. An issue with
-  an unstated decision sits unanswered.
+  an unstated decision sits unanswered. When the options include a
+  reversible, code-only fix you would recommend anyway, that is not
+  a decision: write it as the Fix, set the Decision to "None", and
+  name the alternatives in one line so the owner can redirect. A
+  finding parked as a multi-option owner choice waits until someone
+  carries the question to the owner, which may be weeks. (Example:
+  a September 2026 Windows test-churn finding was filed as "fewer
+  files, RAM disk, or accept", held from the crew, and sat seven
+  weeks while sibling findings filed as plain bugs shipped in days.)
 - **Related:** each existing issue number this touches and the
   relation in two words: "same class", "blocks", "superseded by",
   "possible cause", or "None".
