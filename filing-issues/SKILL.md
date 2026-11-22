@@ -100,6 +100,42 @@ needs-design, needs-info), set to match the Decision line. An incident
 report with no hypothesis usually wants the label that means "needs
 investigation", not the one that means "ready to implement".
 
+**Milestone:** required on every issue, Proposals included, and set in
+the create call itself. Milestones are the owner's goals in priority
+order; an issue outside them is invisible to anyone draining the queue
+by goal. List the repo's open milestones by running the query and
+following every continuation page, read each description, and attach
+the one whose goal this issue serves.
+Gitea: `GET /repos/{owner}/{repo}/milestones?state=open` (without the
+explicit state it can return closed ones; it sends no next link, so
+raise `page` until the rows read reach `X-Total-Count`), then
+`"milestone": <id>` in the create body (the integer id, not the
+title). GitHub:
+`GET /repos/{owner}/{repo}/milestones`, then `"milestone": <number>`.
+GitLab: `GET /projects/{id}/milestones?state=active&include_ancestors=true`
+(group milestones are assignable too), then `milestone_id` with the
+returned global `id`.
+
+Read the create response before moving on. A forge creates the issue
+and silently drops the milestone and the labels when the filer lacks
+write access (Gitea: issue-write; GitHub: push). Compare the returned
+milestone (Gitea `milestone.id`, GitHub `milestone.number`, GitLab
+`milestone.id`) and the returned labels with what you sent. If either
+is missing or differs, report it as pending: give someone with write
+access the issue link and exactly what to apply. Do not create another
+issue or use the no-fit fallback.
+
+When no open milestone fits after all pages have been read, or the repo
+has none, the owner decides. Milestones are theirs to create and to
+assign in that case:
+
+- **A human is in the session:** ask which milestone applies, or
+  whether this needs a new one, before the create call.
+- **Nobody to ask (unattended run):** file without a milestone, add the
+  label that means "waiting on a human" (needs-info), and put the
+  question in the Decision line:
+  `Milestone: none of <titles> fits because <reason>; which one, or a new one?`
+
 ## Comment contract (branch 2)
 
 "Another instance:" then the Evidence bullet for the new sighting, then
@@ -131,6 +167,9 @@ Sighting: the reviewer graded PR 2517 round 4 on sha 6d43b389; head was
 > **Decision:** re-review the new head, or requeue and lose the slot?
 >
 > **Related:** #2476 same class (job trusts state captured at start).
+
+Milestone: `reliable-reviews`, the open milestone whose description
+is "grades an author can act on without re-checking".
 
 ## Example: incident report
 
@@ -176,3 +215,7 @@ and 100% on a rerun of the same commit; nothing was inspected.
   next person re-diagnoses from scratch.
 - Leaving Decision implicit. That is how an issue reaches its third
   week with zero comments.
+- Filing with no milestone and no question about it, attaching the
+  nearest milestone to avoid asking, or creating a milestone yourself.
+  A wrong milestone misorders the owner's queue silently; the question
+  costs one line.
