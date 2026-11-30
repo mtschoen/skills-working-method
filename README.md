@@ -1,6 +1,6 @@
 # Working method
 
-Eleven skills that change how an agent arrives at an answer, not what it does with
+Twelve skills that change how an agent arrives at an answer, not what it does with
 one.
 
 The failure these address is upstream of any particular bug. An agent asked to
@@ -27,6 +27,7 @@ default reflex with a cheaper, more reliable one.
 | [`using-a-decompiler`](using-a-decompiler/) | Reading a binary's name, or guessing, instead of reading the binary |
 | [`fixing-desktop-ui-bugs`](fixing-desktop-ui-bugs/) | Declaring a GUI bug attended-only, or driving the owner's desktop with synthetic input |
 | [`filing-issues`](filing-issues/) | Filing an issue per sighting, or filing what you could fix |
+| [`ruling-owner-decisions`](ruling-owner-decisions/) | Asking the owner about queue items that are already settled, or batching decisions in jargon |
 
 The common shape: **observe rather than infer**. A spike beats doc-divination,
 a debugger beats reading, a search beats recall, and a real integration test
