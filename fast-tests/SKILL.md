@@ -60,6 +60,16 @@ For .NET, `dotnet test --logger "console;verbosity=detailed"` shows per-test tim
 The cue you're looking for is not "which test is slow" but "which *phase* of which test is slow" -
 fixture setup, teardown, or body.
 
+**Before picking a lever for one specific slow test, ask whether it earns its cost.**
+Four shapes are often cheaper to remove or fix than to speed up: a test that reruns a gate
+the CI already runs, a scan of the whole real workspace where a small temporary tree proves
+the same logic, an assertion that only pins prose, and a test that would pass even if the
+code did nothing. Real behavior and drift contracts need a named surviving guard before
+their tests go. For wording-only or wholly vacuous checks, record why there is nothing to
+preserve; if a vacuous test was meant to guard real behavior, repair or replace it first.
+Speed never licenses weakening a real guard. Table, checks and actions:
+`references/worth-running.md`.
+
 1. **Profile shows setup / fixtures heavy (>40% of wall clock in fixture code, database migrations,
    or test wiring)** -> amortize the expensive setup across the maximum number of tests.
    The goal is to pay the expensive setup cost once and let many tests share the result.
@@ -275,6 +285,7 @@ Full pattern, economics, and migration order: `references/verified-fakes.md`.
 - `references/process-cleanup.md` - Snapshot-then-kill-tree on Windows; ppid tracking on Unix.
 - `references/tiering.md` - Wall-clock-based tagging, NOT unit-vs-integration.
 - `references/pitfalls.md` - Cross-cutting anti-patterns to recognize and avoid.
+- `references/worth-running.md` - Is the slow test worth running at all: gate reruns, live-repository scans, prose assertions, tests that cannot fail.
 - `references/verified-fakes.md` - The sanctioned owned-seam fake: contract suite, payoff-floor measurement, spawn-count regression guards.
 
 ## Integration notes
