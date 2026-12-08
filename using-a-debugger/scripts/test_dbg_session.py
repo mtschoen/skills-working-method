@@ -10,6 +10,8 @@ import importlib.util
 import sys
 from pathlib import Path
 
+import pytest
+
 _MODULE_PATH = Path(__file__).resolve().parent / "dbg-session.py"
 _SPEC = importlib.util.spec_from_file_location("dbg_session", _MODULE_PATH)
 dbg_session = importlib.util.module_from_spec(_SPEC)
@@ -97,28 +99,54 @@ def test_cmd_start_reports_error_when_port_file_never_appears(tmp_path, monkeypa
     assert result == 1
 
 
-def test_cmd_send_prints_reply_and_forwards_verb(monkeypatch, capsys):
+@pytest.mark.parametrize(
+    ("verb", "reply", "expected_status"),
+    [
+        pytest.param("bt", "reply-text", 0, id="success-reply"),
+        pytest.param("local status", "error::Status::Ready\n", 0, id="success-enum-value"),
+        pytest.param("local message", "error: unknown verb 'bogus'\n", 0, id="success-value-pr35"),
+        pytest.param("bt", "\n", 0, id="empty-reply"),
+        pytest.param(
+            "run",
+            "error: debuggee output\nProcess 1 stopped\n",
+            0,
+            id="multiline-output-not-error-reply",
+        ),
+        pytest.param("bogus", "error: unknown verb 'bogus'\n", 1, id="unknown-verb-swm5"),
+        pytest.param("  ", "error: empty command\n", 1, id="empty-command"),
+        pytest.param(
+            "break missing_colon",
+            "error: break requires FILE:LINE, got 'missing_colon'\n",
+            1,
+            id="missing-break-line",
+        ),
+        pytest.param(
+            "break smoke.c:x", "error: invalid line number 'x'\n", 1, id="invalid-break-line"
+        ),
+    ],
+)
+def test_cmd_send_prints_reply_and_forwards_verb(monkeypatch, capsys, verb, reply, expected_status):
     calls = []
 
     def _fake_send_verb(session_dir, verb):
         calls.append((session_dir, verb))
-        return "reply-text"
+        return reply
 
     monkeypatch.setattr(dbg_session, "send_verb", _fake_send_verb)
     monkeypatch.setattr(dbg_session, "_SESSION_BASE", Path("/tmp/base-does-not-matter"))
 
-    args = argparse.Namespace(session="my-sess", verb="bt")
+    args = argparse.Namespace(session="my-sess", verb=verb)
     result = dbg_session._cmd_send(args)
 
-    assert result == 0
-    assert capsys.readouterr().out == "reply-text"
-    assert calls == [(dbg_session._session_dir("my-sess"), "bt")]
+    assert result == expected_status
+    assert capsys.readouterr().out == reply
+    assert calls == [(dbg_session._session_dir("my-sess"), verb)]
 
 
 def test_cmd_stop_sends_stop_sentinel(monkeypatch, capsys):
     calls = []
     monkeypatch.setattr(
-        dbg_session, "send_verb", lambda session_dir, verb: calls.append(verb) or "stopped"
+        dbg_session, "send_verb", lambda session_dir, verb: calls.append(verb) or "stopped\n"
     )
 
     args = argparse.Namespace(session="my-sess")
@@ -126,7 +154,7 @@ def test_cmd_stop_sends_stop_sentinel(monkeypatch, capsys):
 
     assert result == 0
     assert calls == ["__STOP__"]
-    assert capsys.readouterr().out == "stopped"
+    assert capsys.readouterr().out == "stopped\n"
 
 
 def test_build_parser_parses_all_subcommands():

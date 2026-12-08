@@ -11,6 +11,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent / "dbgsession"))
 
 from client import send_verb
+from server import parse_request
 
 _SESSION_BASE = Path(tempfile.gettempdir()) / "dbg-session"
 _PORT_WAIT_SECONDS = 10.0
@@ -93,6 +94,12 @@ def _cmd_send(args: argparse.Namespace) -> int:
     session_dir = _session_dir(args.session)
     reply = send_verb(session_dir, args.verb)
     print(reply, end="")
+    # Backend output is opaque. Only a reply matching this request's
+    # dispatcher rejection can change the exit status.
+    try:
+        parse_request(args.verb)
+    except ValueError as error:
+        return int(reply == f"{error}\n")
     return 0
 
 

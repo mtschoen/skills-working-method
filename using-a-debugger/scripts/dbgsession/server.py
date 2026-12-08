@@ -5,45 +5,53 @@ import socket
 import sys
 from pathlib import Path
 
+_VERB_METHODS = {
+    "break": "set_breakpoint",
+    "run": "run",
+    "continue": "cont",
+    "step": "step_over",
+    "stepin": "step_into",
+    "bt": "backtrace",
+    "local": "read_local",
+    "raw": "raw",
+}
 
-def _dispatch(backend, verb_line: str) -> str:
+
+def parse_request(verb_line: str) -> tuple[str, tuple[str | int, ...]]:
+    """Parse a verb, raising ValueError with the dispatcher rejection text."""
     verb_line = verb_line.strip()
     if verb_line == "__STOP__":
-        return "__STOP__"
+        return "__STOP__", ()
     parts = verb_line.split(None, 1)
     if not parts:
-        return "error: empty command"
+        raise ValueError("error: empty command")
     verb = parts[0]
     rest = parts[1] if len(parts) > 1 else ""
 
+    if verb not in _VERB_METHODS:
+        raise ValueError(f"error: unknown verb {verb!r}")
     if verb == "break":
-        location = rest.strip()
-        if ":" not in location:
-            return f"error: break requires FILE:LINE, got {location!r}"
-        file_part, line_part = location.rsplit(":", 1)
+        if ":" not in rest:
+            raise ValueError(f"error: break requires FILE:LINE, got {rest!r}")
+        file_part, line_part = rest.rsplit(":", 1)
         try:
             line_number = int(line_part)
         except ValueError:
-            return f"error: invalid line number {line_part!r}"
-        return backend.set_breakpoint(file_part, line_number)
+            raise ValueError(f"error: invalid line number {line_part!r}") from None
+        return verb, (file_part, line_number)
+    if verb in {"local", "raw"}:
+        return verb, (rest,)
+    return verb, ()
 
-    no_arg_table = {
-        "run": backend.run,
-        "continue": backend.cont,
-        "step": backend.step_over,
-        "stepin": backend.step_into,
-        "bt": backend.backtrace,
-    }
-    one_arg_table = {
-        "local": backend.read_local,
-        "raw": backend.raw,
-    }
 
-    if verb in no_arg_table:
-        return no_arg_table[verb]()
-    if verb in one_arg_table:
-        return one_arg_table[verb](rest.strip())
-    return f"error: unknown verb {verb!r}"
+def _dispatch(backend, verb_line: str) -> str:
+    try:
+        verb, arguments = parse_request(verb_line)
+    except ValueError as error:
+        return str(error)
+    if verb == "__STOP__":
+        return verb
+    return getattr(backend, _VERB_METHODS[verb])(*arguments)
 
 
 class Server:
