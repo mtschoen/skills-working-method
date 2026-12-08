@@ -196,6 +196,13 @@ def test_multiple_tools_in_single_invocation(
     assert process_result.stdout == "baked python: false\nbaked shellcheck: true\n"
 
 
+@pytest.mark.skipif(
+    os.name == "nt",
+    reason=(
+        "baked-toolchain.sh targets the fleet Linux runner image; the baked"
+        " interpreter and its virtual environment use the POSIX bin/ layout"
+    ),
+)
 def test_python_virtual_environment_creation(tmp_path: Path) -> None:
     output_file = tmp_path / "output"
     path_file = tmp_path / "path"
