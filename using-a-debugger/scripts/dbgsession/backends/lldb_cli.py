@@ -139,9 +139,12 @@ class LldbCliBackend(Backend):
 
     def read_local(self, name: str) -> str:
         text = self._run_sync(f"frame variable {name}")
+        # lldb prints "(type) name = value". Split at the first " name = " so
+        # a " = " inside the displayed value (a string, say) stays in it.
+        separator = f" {name} = "
         for line in text.splitlines():
-            if name in line and " = " in line:
-                return line.rsplit(" = ", 1)[-1].strip()
+            if separator in line:
+                return line.split(separator, 1)[1].strip()
         return ""
 
     def backtrace(self) -> str:

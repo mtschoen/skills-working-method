@@ -111,11 +111,31 @@ def test_stopped_and_quiet_resets_on_new_output(monkeypatch):
     assert predicate("stop reason = breakpoint 1.1\nmore output\n") is True
 
 
+@pytest.mark.parametrize(
+    ("name", "frame_variable_output", "expected"),
+    [
+        (
+            "message",
+            '(const char *) message = 0x0000555555556004 "state = error: cache warming"\n',
+            '0x0000555555556004 "state = error: cache warming"',
+        ),
+        ("count", "(int) count = 3\n", "3"),
+    ],
+    ids=["quoted-value-with-equals", "scalar"],
+)
+def test_read_local_keeps_the_whole_displayed_value(name, frame_variable_output, expected):
+    backend = LldbCliBackend("lldb", "pipe", "unused-program", [], "lldb")
+    backend._run_sync = lambda command: frame_variable_output
+
+    assert backend.read_local(name) == expected
+
+
 @pytest.mark.skipif(not LLDB or not shutil.which("clang++"), reason="needs working lldb + clang++")
 def test_lldb_live_session_reads_locals():
     d = Path(tempfile.mkdtemp())
     (d / "hello.cpp").write_text(
-        "int add(int a,int b){\n    int s=a+b;\n    return s;\n}\nint main(){return add(2,5)-7;}\n"
+        'int add(int a,int b){\n    const char *note="sum = a + b";\n    int s=a+b;\n'
+        "    return s;\n}\nint main(){return add(2,5)-7;}\n"
     )
     exe = d / ("hello.exe" if os.name == "nt" else "hello")
     subprocess.run(
@@ -125,10 +145,11 @@ def test_lldb_live_session_reads_locals():
     b = LldbCliBackend("lldb", "pipe", str(exe), [], LLDB)
     b.start()
     try:
-        b.set_breakpoint("hello.cpp", 2)
+        b.set_breakpoint("hello.cpp", 3)
         out = b.run()
         assert "stop reason" in out.lower()
         assert b.read_local("a") == "2"
         assert b.read_local("b") == "5"
+        assert b.read_local("note").endswith('"sum = a + b"')
     finally:
         b.stop()
