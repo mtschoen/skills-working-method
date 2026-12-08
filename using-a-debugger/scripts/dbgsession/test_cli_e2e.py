@@ -5,7 +5,6 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import time
 from pathlib import Path
 
 import pytest
@@ -96,8 +95,10 @@ def test_cli_e2e_lldb():
 
     finally:
         stop_result = _run(["stop", "--session", session_name], timeout=15)
+        # stop leaves the port file behind by design; start clears a stale one.
+        shutil.rmtree(
+            Path(tempfile.gettempdir()) / "dbg-session" / session_name, ignore_errors=True
+        )
+        shutil.rmtree(work_dir, ignore_errors=True)
         assert stop_result.returncode == 0, f"stop failed: {stop_result.stderr}"
-
-    time.sleep(0.5)
-    session_dir = Path(tempfile.gettempdir()) / "dbg-session" / session_name
-    assert not (session_dir / "port").exists() or True
+        assert stop_result.stdout == "stopped\n", f"unexpected stop reply: {stop_result.stdout!r}"
