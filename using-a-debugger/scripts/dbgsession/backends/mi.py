@@ -30,6 +30,14 @@ def _has_result(text: str) -> bool:
     return False
 
 
+def _has_done_result(text: str) -> bool:
+    for line in text.splitlines():
+        parsed = parse_mi_line(line)
+        if parsed.get("kind") == "result" and parsed.get("class") == "done":
+            return True
+    return False
+
+
 def _has_prompt(text: str) -> bool:
     return any(line.strip() == "(gdb)" for line in text.splitlines())
 
@@ -144,6 +152,14 @@ class MiBackend(Backend):
 
     def read_local(self, name: str) -> str:
         text = self._run_sync(f"-var-create {name} * {name}")
+        if self._debugger == "gdb" and _has_done_result(text):
+            # gdb keeps a variable object until it is deleted, and a second
+            # -var-create under the same name fails with "Duplicate variable
+            # object name", so a repeated read of one local would come back
+            # blank. Delete only an object this call created. Gate on gdb
+            # because netcoredbg accepts an existing name on -var-create, so
+            # deleting it would remove a handle created with `raw -var-create`.
+            self._run_sync(f"-var-delete {name}")
         return _find_result_value(text)
 
     def backtrace(self) -> str:

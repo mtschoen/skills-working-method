@@ -42,6 +42,74 @@ class _TimeoutTransportCloseRaises(_TimeoutTransport):
         raise OSError("process already exited")
 
 
+class _VariableObjectTransport:
+    """Fake GDB/MI transport that keeps variable objects the way gdb does: a
+    second -var-create under a name that still exists fails with gdb's
+    duplicate-name error until -var-delete removes it."""
+
+    def __init__(self, values, *, reject_duplicates=True):
+        self._values = values
+        self._reject_duplicates = reject_duplicates
+        self.variable_objects = set()
+        self._pending = ""
+
+    def write(self, command):
+        words = command.split()
+        if words[0] == "-var-create":
+            name, expression = words[1], words[3]
+            if self._reject_duplicates and name in self.variable_objects:
+                self._pending = '^error,msg="Duplicate variable object name"\n(gdb)\n'
+                return
+            self.variable_objects.add(name)
+            value = self._values[expression]
+            self._pending = f'^done,name="{name}",numchild="0",value="{value}",type="int"\n(gdb)\n'
+        elif words[0] == "-var-delete":
+            self.variable_objects.discard(words[1])
+            self._pending = '^done,ndeleted="1"\n(gdb)\n'
+        else:
+            raise AssertionError(f"unexpected command: {command!r}")
+
+    def read_until(self, predicate, timeout):
+        text, self._pending = self._pending, ""
+        if predicate(text):
+            return text
+        raise TimeoutError("predicate never satisfied")
+
+    def close(self):
+        pass
+
+
+def test_read_local_twice_returns_value_both_times():
+    transport = _VariableObjectTransport({"status": "Ready"})
+    backend = MiBackend("gdb", "pipe", "unused-program", [], "gdb")
+    backend._transport = transport
+
+    assert backend.read_local("status") == "Ready"
+    assert backend.read_local("status") == "Ready"
+    assert transport.variable_objects == set()
+
+
+def test_read_local_keeps_existing_variable_object_on_create_error():
+    transport = _VariableObjectTransport({"status": "Ready"})
+    transport.variable_objects.add("status")
+    backend = MiBackend("gdb", "pipe", "unused-program", [], "gdb")
+    backend._transport = transport
+
+    backend.read_local("status")
+
+    assert "status" in transport.variable_objects
+
+
+def test_netcoredbg_read_local_keeps_existing_variable_object():
+    transport = _VariableObjectTransport({"a": "2"}, reject_duplicates=False)
+    transport.variable_objects.add("a")
+    backend = MiBackend("netcoredbg", "pipe", "unused-program", [], "netcoredbg")
+    backend._transport = transport
+
+    assert backend.read_local("a") == "2"
+    assert "a" in transport.variable_objects
+
+
 def test_start_closes_transport_and_reraises_on_sync_timeout(monkeypatch):
     fake = _TimeoutTransport()
     monkeypatch.setattr(mi_module, "open_transport", lambda argv, kind: fake)

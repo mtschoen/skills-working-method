@@ -38,5 +38,6 @@ def test_gdb_live_session_reads_locals():
         backend.run()
         assert backend.read_local("a") == "2"
         assert backend.read_local("b") == "5"
+        assert backend.read_local("a") == "2"
     finally:
         backend.stop()
