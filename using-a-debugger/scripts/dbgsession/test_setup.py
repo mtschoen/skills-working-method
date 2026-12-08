@@ -261,7 +261,11 @@ def test_install_native_linux(monkeypatch):
     monkeypatch.setattr(
         setup.shutil, "which", lambda name: "/usr/bin/apt-get" if name == "apt-get" else None
     )
-    monkeypatch.setattr(setup.os, "geteuid", lambda: 0)
+    # Windows CPython has no os.geteuid. Start from that state on every
+    # platform so this mock-only test runs the same everywhere, and let
+    # setattr create the attribute instead of requiring it to exist.
+    monkeypatch.delattr(setup.os, "geteuid", raising=False)
+    monkeypatch.setattr(setup.os, "geteuid", lambda: 0, raising=False)
 
     # dry run
     result = install_native_linux("gdb", dry_run=True)
@@ -273,7 +277,7 @@ def test_install_native_linux(monkeypatch):
     assert result.status == "installed"
 
     # sudo needed but fails
-    monkeypatch.setattr(setup.os, "geteuid", lambda: 1000)
+    monkeypatch.setattr(setup.os, "geteuid", lambda: 1000, raising=False)
     monkeypatch.setattr(
         setup, "_run", lambda cmd: subprocess.CompletedProcess([], 1, "", "sudo error")
     )
