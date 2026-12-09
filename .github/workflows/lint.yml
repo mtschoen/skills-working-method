@@ -73,8 +73,10 @@ jobs:
           ruff check scripts evals
           ruff format --check scripts evals
           python -m pytest scripts ../ci -q --cov=scripts --cov=../ci --cov-report=json:coverage.json
+      # The status feeds pr-crew's coverage gate on the fleet Gitea; GitHub's
+      # default token is read-only (HTTP 403), so skip the post there.
       - name: Post coverage status
-        if: always()
+        if: ${{ always() && github.server_url != 'https://github.com' }}
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: python3 ci/post-coverage-status.py --coverage-json using-a-debugger/coverage.json
