@@ -300,6 +300,52 @@ def test_install_native_linux(monkeypatch):
     assert result.status == "manual"
 
 
+def test_install_native_linux_without_sudo_executable(monkeypatch):
+    monkeypatch.setattr(
+        setup.shutil, "which", lambda name: "/usr/bin/apt-get" if name == "apt-get" else None
+    )
+    monkeypatch.delattr(setup.os, "geteuid", raising=False)
+    monkeypatch.setattr(setup.os, "geteuid", lambda: 1000, raising=False)
+
+    calls: list[list[str]] = []
+
+    def missing_sudo(cmd, **_kwargs):
+        calls.append(cmd)
+        raise FileNotFoundError(2, "No such file or directory", "sudo")
+
+    monkeypatch.setattr(setup.subprocess, "run", missing_sudo)
+    missing_result = install_native_linux("gdb", dry_run=False)
+    assert calls == [["sudo", "-n", "true"]]
+
+    # Dry-run never launches a subprocess.
+    calls.clear()
+    dry_result = install_native_linux("gdb", dry_run=True)
+    assert dry_result == Result("gdb", "dryrun", "sudo -n apt-get install -y gdb")
+    assert calls == []
+
+    # Missing sudo matches the existing nonzero sudo-probe result identically.
+    monkeypatch.setattr(
+        setup.subprocess,
+        "run",
+        lambda cmd, **_kwargs: subprocess.CompletedProcess(cmd, 1, "", "sudo error"),
+    )
+    nonzero_result = install_native_linux("gdb", dry_run=False)
+    expected_manual = Result(
+        "gdb", "manual", "sudo apt-get install -y gdb  (passwordless sudo unavailable)"
+    )
+    assert missing_result == nonzero_result == expected_manual
+
+    # Real package install failure still reports failed.
+    def install_fails(cmd, **_kwargs):
+        if cmd == ["sudo", "-n", "true"]:
+            return subprocess.CompletedProcess(cmd, 0, "", "")
+        return subprocess.CompletedProcess(cmd, 1, "", "apt failed")
+
+    monkeypatch.setattr(setup.subprocess, "run", install_fails)
+    failed_result = install_native_linux("gdb", dry_run=False)
+    assert failed_result == Result("gdb", "failed", "apt failed")
+
+
 def test_install_lldb_macos(monkeypatch):
     # brew available
     monkeypatch.setattr(

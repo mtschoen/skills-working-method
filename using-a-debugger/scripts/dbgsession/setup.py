@@ -165,12 +165,17 @@ def install_native_linux(kind: str, dry_run: bool) -> Result:
         sudo = [] if os.geteuid() == 0 else ["sudo", "-n"]
         if dry_run:
             return Result(kind, "dryrun", " ".join([*sudo, *command]))
-        if sudo and _run(["sudo", "-n", "true"]).returncode != 0:
-            return Result(
-                kind,
-                "manual",
-                f"sudo {' '.join(command)}  (passwordless sudo unavailable)",
-            )
+        if sudo:
+            try:
+                sudo_ok = _run(["sudo", "-n", "true"]).returncode == 0
+            except FileNotFoundError:
+                sudo_ok = False
+            if not sudo_ok:
+                return Result(
+                    kind,
+                    "manual",
+                    f"sudo {' '.join(command)}  (passwordless sudo unavailable)",
+                )
         completed = _run([*sudo, *command])
         if completed.returncode == 0:
             return Result(kind, "installed", f"via {tool}")
