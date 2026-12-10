@@ -14,20 +14,30 @@ _TIMEOUT = 30.0
 _DRAIN_TIMEOUT = 2.0
 
 
+def _is_stopped_line(line: str) -> bool:
+    parsed = parse_mi_line(line)
+    return parsed.get("kind") == "async" and parsed.get("class") == "stopped"
+
+
+def _is_result_line(line: str) -> bool:
+    parsed = parse_mi_line(line)
+    return parsed.get("kind") == "result" and parsed.get("class") in ("done", "error")
+
+
 def _has_stopped(text: str) -> bool:
-    for line in text.splitlines():
-        parsed = parse_mi_line(line)
-        if parsed.get("kind") == "async" and parsed.get("class") == "stopped":
-            return True
-    return False
+    return any(_is_stopped_line(line) for line in text.splitlines())
 
 
 def _has_result(text: str) -> bool:
-    for line in text.splitlines():
-        parsed = parse_mi_line(line)
-        if parsed.get("kind") == "result" and parsed.get("class") in ("done", "error"):
-            return True
-    return False
+    return any(_is_result_line(line) for line in text.splitlines())
+
+
+def _tail_after_last_match(text: str, matcher) -> str:
+    lines = text.splitlines(keepends=True)
+    for idx in range(len(lines) - 1, -1, -1):
+        if matcher(lines[idx]):
+            return "".join(lines[idx + 1 :])
+    return ""
 
 
 def _has_done_result(text: str) -> bool:
@@ -121,13 +131,13 @@ class MiBackend(Backend):
     def _run_until_stop(self, command: str) -> str:
         self._transport.write(command + "\n")
         acc = self._transport.read_until(_has_stopped, _TIMEOUT)
-        acc += _drain_to_prompt(self._transport, acc)
+        acc += _drain_to_prompt(self._transport, _tail_after_last_match(acc, _is_stopped_line))
         return acc
 
     def _run_sync(self, command: str) -> str:
         self._transport.write(command + "\n")
         acc = self._transport.read_until(_has_result, _TIMEOUT)
-        acc += _drain_to_prompt(self._transport, acc)
+        acc += _drain_to_prompt(self._transport, _tail_after_last_match(acc, _is_result_line))
         return acc
 
     def set_breakpoint(self, file: str, line: int) -> str:
