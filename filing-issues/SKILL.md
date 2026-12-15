@@ -126,15 +126,20 @@ access the issue link and exactly what to apply. Do not create another
 issue or use the no-fit fallback.
 
 When no open milestone fits after all pages have been read, or the repo
-has none, the owner decides. Milestones are theirs to create and to
-assign in that case:
+has none, propose one. The owner still decides, because milestones are
+their goals, but they decide on a proposal, not on a bare "which
+milestone?": a title and a one-sentence description, written as the
+goal this issue and its likely siblings serve, not as this issue's
+title.
 
-- **A human is in the session:** ask which milestone applies, or
-  whether this needs a new one, before the create call.
+- **A human is in the session:** before the create call, name the
+  milestone you propose and why the existing ones do not fit, and ask
+  whether to create it. On their yes, create it, then file the issue
+  with it attached.
 - **Nobody to ask (unattended run):** file without a milestone, add the
   label that means "waiting on a human" (needs-info), and put the
-  question in the Decision line:
-  `Milestone: none of <titles> fits because <reason>; which one, or a new one?`
+  proposal in the Decision line:
+  `Milestone: none of <titles> fits because <reason>; proposed: "<title>" (<description>). Create it, or which one?`
 
 ## Comment contract (branch 2)
 
@@ -216,6 +221,9 @@ and 100% on a rerun of the same commit; nothing was inspected.
 - Leaving Decision implicit. That is how an issue reaches its third
   week with zero comments.
 - Filing with no milestone and no question about it, attaching the
-  nearest milestone to avoid asking, or creating a milestone yourself.
-  A wrong milestone misorders the owner's queue silently; the question
-  costs one line.
+  nearest milestone to avoid asking, or creating a milestone without
+  the owner's yes. A wrong milestone misorders the owner's queue
+  silently; the question costs one line.
+- Asking "which milestone?" with no proposal when none fits. The owner
+  then has to invent the goal from a cold start; propose the title and
+  description and let them accept or change it.
