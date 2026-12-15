@@ -1,0 +1,7 @@
+# skills-working-method plan
+
+## Goals
+
+- **Keep the working-method skills current and published** (milestone: skills-current, target: none)
+  Disposition: same family goal as skills-dev, for the skills about how an agent reaches an answer. The owner should sharpen this wording.
+  Done when: the repo passes its lint and CI, and its docs match its skills.
