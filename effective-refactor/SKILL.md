@@ -82,7 +82,10 @@ complete, addressed to-do list.
    goes red, then route each red site deliberately to one of the new symbols.
    The old name must not survive with mutated meaning.
 5. **Final sweep for what the checker cannot see:** grep the old name expecting
-   zero hits - strings, comments, docs, reflection, config, serialized keys.
+   zero hits - strings, comments, docs, reflection, config, serialized keys. After an
+   extraction, also grep the old and the new owner for the moved member, any forwarding wrapper
+   left behind, and every owned `Dispose` or cleanup the old owner performed (the new owner must
+   release what it now owns); delete old branches nothing can reach.
 6. **Checkpoint every green.** One refactor per commit. Never start the next
    refactor on top of a red tree.
 
@@ -110,7 +113,9 @@ Signals that break-and-fix-in-place is the wrong frame:
 
 Then stop refactoring and plan a migration: build the replacement alongside the
 old code, route consumers over one by one (each hop is a small Strategy 1 or 2
-change), and delete the old path last, when nothing references it. This is the
+change), and delete the old path last, when nothing references it. For a port, diff the old
+and new public behavior before deleting, and grep the retired framework, type and API names
+(comments and docs included) expecting zero hits. This is the
 strangler-fig shape; sprout a new function or class next to the old one rather
 than untangling the old one first.
 

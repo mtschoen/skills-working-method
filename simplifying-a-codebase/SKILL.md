@@ -38,11 +38,24 @@ reading and drafting go to lanes.
    At most twelve to fifteen findings per lane, and a mandatory "Checked and fine" section so
    coverage is known. An empty findings section with a thorough checked-and-fine section is a
    good report.
-3. **Rank by cross-lane convergence**, then re-grep every count in the orchestrator seat before
-   quoting it anywhere. Lane counts drift from the tree within hours.
+3. **Reconcile, then rank.** When parallel lanes report, one reconciliation lane merges the
+   reports, de-duplicates findings that name the same cause, and cross-checks conflicting claims
+   into one list before anything is filed. Rank that list by cross-lane convergence, then re-grep
+   every count in the orchestrator seat before quoting it anywhere. Lane counts drift from the
+   tree within hours.
 4. **Verify the strongest claims adversarially**: give one lane the top claims with the
    instruction to refute them with its own evidence. A verdict table with uniform wording is
-   worthless; one refutation with evidence is worth ten confirmations.
+   worthless; one refutation with evidence is worth ten confirmations. Each verified finding
+   carries two extra fields:
+   - `origin`: the change that introduced it, one of original gap, refactor left old path, port or
+     migration, added beside existing, doc drift, review iteration, parallel work, unknown (decide
+     from commit messages and diffs, never from the date alone). Tallied across a wave, origins
+     show which prevention check to add to briefs and reviews.
+   - `test`: whether an existing test would have caught it (name it), or none.
+
+   A claim that would block a release is probed, not argued: run it in a throwaway worktree with a
+   throwaway test (or the built program) and rule on the observed result. REPRODUCED,
+   NOT REPRODUCED and COULD NOT PROBE are all valid outcomes.
 5. **Tier the findings**: fix now; owner ruling needed (facts, never removal recommendations);
    defer.
 6. **File each finding as an issue** with the filing-issues contract, adding one sentence on what
@@ -55,12 +68,18 @@ reading and drafting go to lanes.
 8. **Implement in lanes under a fixed contract**
    ([references/fix-lane-brief.md](references/fix-lane-brief.md)): fresh worktree, base commit
    verified as the first action, targeted tests while iterating, one pull request per finding.
+   A finding that came from reading code is unproven: the lane writes the failing test first and
+   may answer NOT REPRODUCED without touching product code, which is a welcome result. A fix that
+   comes back far larger than the finding warrants goes to a reduction lane (same brief file).
 9. **Gate removals mechanically, not by prose**: an approval test that pins the public surface,
    a test that every public member has a production or sample caller, a CI step that at least
    parses every maintained script. Never a regex, reflection or IL guard over source text.
 10. **Audit the cleanup pull requests before merging them**, classifying every removed unit
     ([references/removal-classification.md](references/removal-classification.md)). The next
     wave names what this one fixed.
+11. **Cold-read the result**: give a lane with no prior context the final code area (or the final
+    list) and ask what it cannot follow, what looks left over, and what a name fails to say. Its
+    confusion is a finding; a reader who follows everything is the closing evidence for the wave.
 
 ## Deciding a removal
 

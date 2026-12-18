@@ -38,6 +38,23 @@ from here.
 <Issue link, the finding verbatim, the exact files, what done looks like, what is out of scope.>
 ```
 
+## Findings that came from reading code
+
+Add to the lane section: "Nobody has run this finding. Write the regression test it names first,
+driving real production types, and run it at the base commit. If it fails as predicted, record the
+failing output as the reproduction. If a correct test cannot be made to fail, change no product
+code: make the first line of the report `NOT REPRODUCED`, say which guard or path the finding
+missed, commit nothing, and stop. That answer is welcome."
+
+## Reduction lane for an over-built fix
+
+Trigger: the returned diff is several times the size the finding implies, or it adds a new file,
+counter, flag or layer for a bounded bug. Send the branch (not the finding) to a second lane with
+this contract: for each guard, field, helper and test, state which test fails when it is removed
+(mutation-check it); delete every one that has no answer; keep the failing regression tests; report
+product and test lines before and after. A fix that shrinks by a third or more under this
+contract was over-built; the survivors are the fix.
+
 ## Review-fix round
 
 When a reviewer's finding comes back, the follow-up lane brief quotes the finding verbatim as its
