@@ -91,6 +91,13 @@ of every sighting. Incident report: what happened, where, when.
   a September 2026 Windows test-churn finding was filed as "fewer
   files, RAM disk, or accept", held from the crew, and sat seven
   weeks while sibling findings filed as plain bugs shipped in days.)
+  A decision names a choice that changes what gets built or run. If you
+  have already taken a default and nothing is blocked, record the default
+  on the work issue and file no decision issue. Hands-on steps only the
+  owner can do, and dated check-ins ("ask again in a few days"), are not
+  decisions: put them wherever the repository tracks owner to-dos. Never
+  ask the owner to confirm the owner's own recorded words: quote them and
+  proceed.
 - **Related:** each existing issue number this touches and the
   relation in two words: "same class", "blocks", "superseded by",
   "possible cause", or "None".
@@ -99,6 +106,8 @@ of every sighting. Incident report: what happened, where, when.
 needs-design, needs-info), set to match the Decision line. An incident
 report with no hypothesis usually wants the label that means "needs
 investigation", not the one that means "ready to implement".
+An issue whose Decision line is "None" never carries the label that
+waits on the owner's decision.
 
 **Milestone:** required on every issue, Proposals included, and set in
 the create call itself. Milestones are the owner's goals in priority
@@ -218,6 +227,10 @@ and 100% on a rerun of the same commit; nothing was inspected.
   parking lot for ten-second fixes.
 - Bodies that end at the symptom. Without Detection and Done-when the
   next person re-diagnoses from scratch.
+- Filing under the decision label while the Decision line says "None",
+  or to confirm a default already taken, a hands-on chore, a dated
+  check-in, or the owner's own recorded words. None of those is a
+  decision.
 - Leaving Decision implicit. That is how an issue reaches its third
   week with zero comments.
 - Filing with no milestone and no question about it, attaching the

@@ -13,7 +13,7 @@ about one of those issues. A single question that arose mid-task is not a queue 
 plain words and carry on.
 
 Most items in such a queue are not decisions. They are settled, shipped, hypothetical or hands-on
-work that nobody closed. The owner's time goes to the few that are real, one at a time.
+work that nobody closed. The owner's time goes to the few that are real, one cluster at a time.
 
 ## Order the queue
 
@@ -43,11 +43,30 @@ Take the first row whose predicate holds.
 | A ruling is recorded but not carried out | Remove the decision label and release the issue for an agent to build, with a comment pointing at the ruling. Do not ask again. |
 | Already fixed or moot on the main branch | Close with a comment. Do not ask. |
 | The body states a default if unanswered and the defaults are on the main branch | The defaults stand. Close with a comment naming the pull request that shipped them. Do not ask the owner to confirm. |
-| Hands-on steps only the owner can do (a checklist, something to look at or click) | Move it to wherever the repo tracks owner to-dos, take it out of the decision queue, and mention it in one line. Do not pose it as a question. |
+| Hands-on steps only the owner can do (a checklist, something to look at or click), or a dated check-in | Move it to wherever the repo tracks owner to-dos, take it out of the decision queue, and mention it in one line. Do not pose it as a question. |
+| The issue asks the owner to confirm the owner's own recorded words | Quote them on the issue and proceed as the words say. Do not ask. |
+| A bundle issue (a list of parked questions) | Break it into sub-items and route each sub-item on its own through this table. |
 | A hypothetical: no observed incident, log or reproduction | Comment asking for evidence, remove it from the decision queue, and close it as reopenable. |
-| Otherwise | It is a real decision. Ask. |
+| Otherwise | It is a real decision. Cluster it (next section), then ask. |
 
-Do the closes and moves before writing to the owner.
+Do the closes and moves before writing to the owner. Closing an item that needs no ruling is an
+agent's step, not the owner's, and that holds when the owner is away too: close it, provided the
+closing comment says what was checked and what was not, and the issue can be reopened. Do not leave
+it open or reopen it as "the owner's step". The exception: where closing means declining a feature
+the thread recommended or left open, it is still a real yes-or-no for the owner.
+
+## Cluster the real decisions
+
+Once every item is researched and routed, group the remaining real decisions by the underlying
+choice they share. One overarching decision or design choice often settles several issues at once
+or makes them moot. Before grouping, cross-check each item against recorded rulings and landed code
+again, since a cluster's choice may already be decided. The unit the owner sees is the cluster, not
+the issue.
+
+- Each cluster is one decision that names every issue it settles.
+- When items in one cluster differ in what closing forgoes (nothing, a small "not now", a declined
+  feature), say so and separate them instead of blurring them.
+- A short index of the clusters, one line each, may precede the first decision.
 
 ## The closing comment
 
@@ -65,9 +84,9 @@ this order:
 
 1. **Closed without asking** (omit if none): one line per item, a full link plus what it was in
    plain words.
-2. **Exactly one decision**, written as:
+2. **Exactly one decision** (one cluster), written as:
    - what the work is, in plain words, before any identifier;
-   - what is stuck on it: name each issue it blocks and the milestone;
+   - what is stuck on it: name each issue the choice settles or blocks, and the milestone;
    - the options, each with its practical consequence;
    - what was verified and what was not;
    - a recommendation and the reason for it.
@@ -77,7 +96,7 @@ The decision part is 150 to 250 words, the length of the worked example below. E
 one or two sentences: what happens, then what it costs. Measurements, line counts and history stay
 on the issue; when the thread lacks them, post them there as a comment and keep the message short.
 
-The message names no other pending item; a count ("six more after this") is fine. Every issue or
+The message names no other cluster beyond the optional one-line index; a count ("six more after this") is fine. Every issue or
 pull request is a full link with a plain-words gloss. Every technical term is replaced by plain
 words, or explained in a few words where it first appears.
 
@@ -125,6 +144,11 @@ references that issue with a closing keyword in its own closing line, so the iss
 ## Common mistakes
 
 - Asking about an item the thread, a pull request or the main branch already settled.
+- Asking issue by issue when one choice settles several; bring the cluster, naming every issue.
+- Blurring items in a cluster whose closing forgoes different things (nothing, "not now", a declined feature).
+- Treating a bundle issue as one item instead of routing each sub-item.
+- Leaving a no-ruling close, or reopening one, as "the owner's step".
+- Asking the owner to confirm the owner's own recorded words, or to answer a dated check-in.
 - Citing a stated default and asking the owner to confirm it anyway.
 - Queueing a hypothetical for the owner instead of asking for evidence and closing it.
 - Posing an owner's hands-on checklist as a decision.
