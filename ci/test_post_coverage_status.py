@@ -6,8 +6,11 @@ statement. Load it by path instead, the same way it runs in CI.
 """
 
 import importlib.util
+import io
 import json
 import sys
+import time
+import urllib.error
 from pathlib import Path
 from xml.etree import ElementTree
 
@@ -18,6 +21,48 @@ _SPEC = importlib.util.spec_from_file_location("post_coverage_status", _MODULE_P
 post_coverage_status = importlib.util.module_from_spec(_SPEC)
 sys.modules["post_coverage_status"] = post_coverage_status
 _SPEC.loader.exec_module(post_coverage_status)
+
+
+class _FakeResponse:
+    closed = False
+
+    def read(self):
+        return b""
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_exc):
+        self.closed = True
+
+
+def _make_error(spec):
+    if isinstance(spec, int):
+        return urllib.error.HTTPError(
+            "https://gitea.invalid/statuses/sha", spec, "", {}, io.BytesIO(b"")
+        )
+    return spec("boom")
+
+
+def _patch_network(monkeypatch, outcomes):
+    monkeypatch.setenv("GITHUB_SHA", "deadbeef")
+    monkeypatch.setenv("GITHUB_TOKEN", "sekret")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "schoen/skills-working-method")
+    monkeypatch.setenv("GITHUB_SERVER_URL", "https://gitea.invalid")
+    monkeypatch.setenv("GITHUB_RUN_ID", "123")
+    monkeypatch.delenv("GITHUB_API_URL", raising=False)
+    requests, waits, queue = [], [], list(outcomes)
+
+    def _fake_urlopen(request):
+        requests.append(request)
+        outcome = queue.pop(0)
+        if isinstance(outcome, BaseException):
+            raise outcome
+        return outcome
+
+    monkeypatch.setattr(post_coverage_status.urllib.request, "urlopen", _fake_urlopen)
+    monkeypatch.setattr(time, "sleep", waits.append)
+    return requests, waits
 
 
 def _write_coverage_json(path: Path, percent: float) -> None:
@@ -90,15 +135,11 @@ def test_post_sends_expected_request(monkeypatch):
     monkeypatch.delenv("GITHUB_API_URL", raising=False)
 
     captured = {}
+    response = _FakeResponse()
 
     def _fake_urlopen(request):
         captured["request"] = request
-
-        class _Response:
-            def read(self):
-                return b""
-
-        return _Response()
+        return response
 
     monkeypatch.setattr(post_coverage_status.urllib.request, "urlopen", _fake_urlopen)
 
@@ -126,15 +167,11 @@ def test_post_uses_github_api_url_when_set(monkeypatch):
     monkeypatch.delenv("GITHUB_RUN_ID", raising=False)
 
     captured = {}
+    response = _FakeResponse()
 
     def _fake_urlopen(request):
         captured["request"] = request
-
-        class _Response:
-            def read(self):
-                return b""
-
-        return _Response()
+        return response
 
     monkeypatch.setattr(post_coverage_status.urllib.request, "urlopen", _fake_urlopen)
 
@@ -214,3 +251,79 @@ def test_main_cobertura_argument_merges_and_posts(tmp_path, monkeypatch):
     assert posted["context"] == "custom/context"
     assert posted["state"] == "success"
     assert posted["description"] == "100.0% line coverage"
+
+
+def test_post_retries_transient_proxy_failure(monkeypatch):
+    response = _FakeResponse()
+    err = urllib.error.URLError(
+        OSError("Tunnel connection failed: 500 Unable to connect")
+    )
+    requests, waits = _patch_network(monkeypatch, [err, response])
+
+    post_coverage_status._post("pr-crew/coverage", "success", "90.0% line coverage")
+
+    assert (len(requests), waits, response.closed) == (2, [1], True)
+    assert len({(r.full_url, r.data) for r in requests}) == 1
+
+
+@pytest.mark.parametrize(
+    ("specs", "succeeds", "expected_waits"),
+    [
+        ([], True, []),
+        ([urllib.error.URLError, urllib.error.URLError], True, [1, 2]),
+        *[([c], True, [1]) for c in (500, 502, 503, 504)],
+        ([urllib.error.URLError] * 3, False, [1, 2]),
+        ([TimeoutError] * 3, False, [1, 2]),
+        ([ConnectionError] * 3, False, [1, 2]),
+        ([502, 503, 504], False, [1, 2]),
+        *[([c], False, []) for c in (400, 401, 403, 404)],
+        ([RuntimeError], False, []),
+    ],
+)
+def test_post_retry_matrix(monkeypatch, specs, succeeds, expected_waits):
+    failures = [_make_error(s) for s in specs]
+    response = _FakeResponse()
+    outcomes = [*failures, response] if succeeds else failures
+    requests, waits = _patch_network(monkeypatch, outcomes)
+
+    if succeeds:
+        post_coverage_status._post("pr-crew/coverage", "success", "90.0% line coverage")
+        assert response.closed
+    else:
+        with pytest.raises(type(failures[-1])) as exc_info:
+            post_coverage_status._post("pr-crew/coverage", "success", "90.0%")
+        assert exc_info.value is failures[-1]
+
+    assert (len(requests), waits) == (len(outcomes), expected_waits)
+    assert len({(r.full_url, r.data) for r in requests}) == 1
+    assert all(e.fp.closed for e in failures if isinstance(e, urllib.error.HTTPError))
+
+
+@pytest.mark.parametrize("has_coverage", [True, False])
+@pytest.mark.parametrize("fail_count", [1, 3])
+def test_main_post_retry_and_exhaustion(
+    tmp_path, monkeypatch, has_coverage, fail_count
+):
+    coverage_json = tmp_path / "coverage.json"
+    if has_coverage:
+        _write_coverage_json(coverage_json, 91.2345)
+    errors = [urllib.error.URLError(f"blip-{i}") for i in range(fail_count)]
+    response = _FakeResponse()
+    requests, waits = _patch_network(
+        monkeypatch, [*errors, response] if fail_count < 3 else errors
+    )
+    argv = ["prog", "--coverage-json", str(coverage_json)]
+
+    if fail_count < 3:
+        assert post_coverage_status.main(argv) == 0
+        assert (len(requests), waits, response.closed) == (2, [1], True)
+        body = json.loads(requests[-1].data)
+        assert body["state"] == ("success" if has_coverage else "error")
+        assert body["description"] == (
+            "91.23% line coverage" if has_coverage else "coverage measurement failed"
+        )
+    else:
+        with pytest.raises(urllib.error.URLError) as exc_info:
+            post_coverage_status.main(argv)
+        assert exc_info.value is errors[-1]
+        assert (len(requests), waits) == (3, [1, 2])

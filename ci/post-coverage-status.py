@@ -11,8 +11,10 @@ Percent source:
                             (a line counts covered if any report shows hits>0)
 
 On any measurement failure it posts state=error (the PR gate then reads it
-as 'unreadable', not silently missing) and still exits 0 so an `if: always()`
-step does not double-fail the job. A POST/network failure DOES raise.
+as 'unreadable', not silently missing) and returns 0 only if publication
+succeeds, so an `if: always()` step does not double-fail the job. Retryable
+POST/network failures get at most three attempts with 1s and 2s backoff;
+exhausted or non-retryable publication failures raise.
 """
 
 from __future__ import annotations
@@ -22,6 +24,8 @@ import glob
 import json
 import os
 import sys
+import time
+import urllib.error
 import urllib.request
 from xml.etree import ElementTree
 
@@ -84,7 +88,20 @@ def _post(context: str, state: str, description: str) -> None:
             "Content-Type": "application/json",
         },
     )
-    urllib.request.urlopen(request).read()
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(request) as response:
+                response.read()
+            return
+        except urllib.error.HTTPError as error:
+            retryable = error.code in (500, 502, 503, 504)
+            error.close()
+            if not retryable or attempt == 2:
+                raise
+        except (urllib.error.URLError, TimeoutError, ConnectionError):
+            if attempt == 2:
+                raise
+        time.sleep(2**attempt)
 
 
 def main(argv: list[str]) -> int:
