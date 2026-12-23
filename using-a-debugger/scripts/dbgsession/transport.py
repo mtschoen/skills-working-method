@@ -8,6 +8,8 @@ import time
 from collections.abc import Callable
 
 _ANSI = re.compile(r"\x1b\[[0-9;]*[a-zA-Z]")
+# A grandchild of the debugger can hold the output pipe open past the kill.
+_READER_JOIN_TIMEOUT = 5.0
 
 
 class Transport:
@@ -32,11 +34,15 @@ class PipeTransport(Transport):
             bufsize=1,
         )
         self.q = queue.Queue()
-        threading.Thread(target=self._pump, daemon=True).start()
+        self._reader = threading.Thread(target=self._pump, daemon=True)
+        self._reader.start()
 
     def _pump(self):
-        for line in self.p.stdout:
-            self.q.put(line)
+        # The reader owns stdout: closing it from another thread blocks while a
+        # read is in progress.
+        with self.p.stdout:
+            for line in self.p.stdout:
+                self.q.put(line)
 
     def write(self, s):
         self.p.stdin.write(s)
@@ -56,6 +62,12 @@ class PipeTransport(Transport):
     def close(self):
         if self.p.poll() is None:
             self.p.kill()
+        self.p.wait()
+        # Closing flushes anything a failed write left buffered, which raises
+        # once the child is gone; the handle is closed either way.
+        with contextlib.suppress(BrokenPipeError):
+            self.p.stdin.close()
+        self._reader.join(_READER_JOIN_TIMEOUT)
 
 
 class PtyTransport(Transport):
@@ -96,6 +108,9 @@ class PtyTransport(Transport):
         if not self._master_closed:
             self._master_closed = True
             os.close(self.master)
+        # Wait only after the master is closed, so that a child with unread
+        # terminal output cannot stall in exit.
+        self.p.wait()
 
 
 def open_transport(argv, kind):

@@ -145,6 +145,8 @@ def test_run_server_child(monkeypatch, tmp_path: Path):
 
     def mock_serve(self):
         serve_called.append(True)
+        # The real loop closes the listening socket on stop; the fake owns it here.
+        self._sock.close()
 
     monkeypatch.setattr("server.Server.serve_forever", mock_serve)
 

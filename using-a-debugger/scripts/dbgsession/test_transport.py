@@ -1,4 +1,6 @@
+import io
 import os
+import subprocess
 import sys
 
 import pytest
@@ -20,6 +22,9 @@ def test_pipe_read_until_marker():
         assert "GOT:hello" in out
     finally:
         t.close()
+    assert t.p.returncode is not None
+    assert t.p.stdin.closed
+    assert t.p.stdout.closed
 
 
 def test_pipe_read_until_times_out():
@@ -31,6 +36,37 @@ def test_pipe_read_until_times_out():
         t.close()
 
 
+class _BrokenStdin(io.StringIO):
+    """A pipe whose reader is gone: closing it fails to flush, but still closes."""
+
+    def close(self):
+        if not self.closed:
+            super().close()
+            raise BrokenPipeError
+
+
+class _DeadProcess:
+    def __init__(self, *args, **kwargs):
+        self.stdin = _BrokenStdin()
+        self.stdout = io.StringIO()
+        self.waited = False
+
+    def poll(self):
+        return 1
+
+    def wait(self):
+        self.waited = True
+
+
+def test_pipe_close_releases_everything_when_stdin_pipe_is_broken(monkeypatch):
+    monkeypatch.setattr(subprocess, "Popen", _DeadProcess)
+    t = open_transport(ECHO, "pipe")
+    t.close()
+    assert t.p.waited
+    assert t.p.stdin.closed
+    assert t.p.stdout.closed
+
+
 @pytest.mark.skipif(os.name == "nt", reason="pty is POSIX-only")
 def test_pty_available_on_posix():
     t = open_transport(ECHO, "pty")
@@ -39,6 +75,7 @@ def test_pty_available_on_posix():
         assert "GOT:hi" in t.read_until(lambda acc: "GOT:hi" in acc, timeout=10)
     finally:
         t.close()
+    assert t.p.returncode is not None
 
 
 def test_pty_rejected_on_windows():
