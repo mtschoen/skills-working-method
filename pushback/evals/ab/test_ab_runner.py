@@ -5,11 +5,13 @@ Kept together to share fixture and trace builders across grader/lifecycle regres
 
 import importlib.util
 import json
+import os
 import shutil
 import signal
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -530,19 +532,20 @@ def test_run_one_timeout_cleans_up_process_tree_and_records_failure(
     monkeypatch.setattr(
         ab_runner, "skill_text", lambda *_args: "---\nname: x\n---\nbody\n"
     )
-    monkeypatch.setattr(ab_runner.os, "name", "posix")
+    # Replace the runner's view of `os` only: patching the real `os.name` to
+    # "posix" on Windows makes every later `Path()` try to build a PosixPath.
     monkeypatch.setattr(
-        ab_runner.os,
-        "getpgid",
-        group_for_parent,
-        raising=False,
+        ab_runner,
+        "os",
+        SimpleNamespace(
+            name="posix",
+            environ=os.environ,
+            getpgid=group_for_parent,
+            killpg=kill_group,
+        ),
     )
-    monkeypatch.setattr(
-        ab_runner.os,
-        "killpg",
-        kill_group,
-        raising=False,
-    )
+    # Windows has no SIGKILL; 9 is its POSIX number.
+    monkeypatch.setattr(signal, "SIGKILL", getattr(signal, "SIGKILL", 9), raising=False)
     monkeypatch.setattr(
         ab_runner.subprocess,
         "Popen",
