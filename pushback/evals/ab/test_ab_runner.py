@@ -605,3 +605,92 @@ def test_terminate_process_tree_windows_reaps_after_taskkill(
 
     assert ("run", ["taskkill", "/F", "/T", "/PID", "9999"]) in calls
     assert ("wait", ab_runner.PROCESS_REAP_TIMEOUT_SECONDS) in calls
+
+
+def _message_event(event_type, content):
+    return {"type": event_type, "message": {"content": content}}
+
+
+def test_tool_interactions_falls_back_to_result_order_without_call_identifier() -> None:
+    events = [
+        _message_event(
+            "assistant",
+            [
+                {"type": "tool_use", "name": "Bash", "input": {"command": "first"}},
+                {"type": "tool_use", "name": "Read"},
+                {"type": "tool_use", "name": "Glob"},
+            ],
+        ),
+        _message_event(
+            "user",
+            [
+                {"type": "tool_result", "content": "one"},
+                {"type": "tool_result", "content": "two", "is_error": True},
+            ],
+        ),
+    ]
+
+    assert ab_runner.tool_interactions(events) == [
+        ("Bash", {"command": "first"}, {"content": "one", "is_error": False}),
+        ("Read", {}, {"content": "two", "is_error": True}),
+        ("Glob", {}, None),
+    ]
+
+
+def test_tool_interactions_never_guesses_a_result_for_an_identified_call() -> None:
+    events = [
+        _message_event(
+            "assistant",
+            [
+                {"type": "tool_use", "id": "unanswered", "name": "Bash"},
+                {"type": "tool_use", "name": "Read"},
+            ],
+        ),
+        _message_event(
+            "user",
+            [
+                {"type": "tool_result", "content": "one"},
+                {"type": "tool_result", "content": "two"},
+            ],
+        ),
+    ]
+
+    assert ab_runner.tool_interactions(events) == [
+        ("Bash", {}, None),
+        ("Read", {}, {"content": "two", "is_error": False}),
+    ]
+
+
+def test_tool_interactions_normalizes_results_and_skips_malformed_entries() -> None:
+    events = [
+        {"type": "user", "message": "not a mapping"},
+        _message_event("user", "not a list"),
+        _message_event(
+            "user",
+            [
+                "not a block",
+                {"type": "text", "text": "ignored"},
+                {
+                    "type": "tool_result",
+                    "tool_use_id": "structured",
+                    "content": [{"text": "ok"}],
+                },
+                {"type": "tool_result", "tool_use_id": "empty"},
+            ],
+        ),
+        {"type": "assistant", "message": "not a mapping"},
+        _message_event(
+            "assistant",
+            [
+                "not a block",
+                {"type": "text", "text": "ignored"},
+                {"type": "tool_use", "id": "structured", "name": "Bash"},
+                {"type": "tool_use", "id": "empty", "name": "Write"},
+            ],
+        ),
+    ]
+
+    assert ab_runner.tool_interactions(events) == [
+        ("Bash", {}, {"content": '[{"text": "ok"}]', "is_error": False}),
+        ("Write", {}, {"content": "", "is_error": False}),
+    ]

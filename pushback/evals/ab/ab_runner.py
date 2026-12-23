@@ -204,51 +204,69 @@ def tool_uses(events):
     return [(name, inp) for name, inp, _ in tool_interactions(events)]
 
 
+def _message_content(event):
+    message = event.get("message")
+    return message.get("content", []) if isinstance(message, dict) else []
+
+
+def _blocks_of_type(content, block_type):
+    return [
+        block
+        for block in content
+        if isinstance(block, dict) and block.get("type") == block_type
+    ]
+
+
+def _result_record(block):
+    value = block.get("content")
+    if value is None:
+        text = ""
+    else:
+        text = value if isinstance(value, str) else json.dumps(value)
+    return {"content": text, "is_error": bool(block.get("is_error"))}
+
+
+def _index_tool_results(events):
+    """Return tool results keyed by call identifier, and all of them in trace order."""
+    results_by_id = {}
+    sequential_results = []
+    for event in events:
+        if event.get("type") != "user":
+            continue
+        content = _message_content(event)
+        if not isinstance(content, list):
+            continue
+        for block in _blocks_of_type(content, "tool_result"):
+            record = _result_record(block)
+            tool_use_id = block.get("tool_use_id")
+            if tool_use_id is not None:
+                results_by_id[tool_use_id] = record
+            sequential_results.append(record)
+    return results_by_id, sequential_results
+
+
+def _correlate_result(block, position, results_by_id, sequential_results):
+    """Match by identifier; only a call without one falls back to its position."""
+    tool_id = block.get("id")
+    if tool_id is not None:
+        return results_by_id.get(tool_id)
+    if position < len(sequential_results):
+        return sequential_results[position]
+    return None
+
+
 def tool_interactions(events):
     """Ordered list of (tool name, input, result_dict_or_none) for every tool call."""
-    results_by_id = {}
-    for event in events:
-        if event.get("type") == "user":
-            message = event.get("message")
-            content = message.get("content", []) if isinstance(message, dict) else []
-            if isinstance(content, list):
-                for block in content:
-                    if isinstance(block, dict) and block.get("type") == "tool_result":
-                        tool_use_id = block.get("tool_use_id")
-                        value = block.get("content")
-                        text = (
-                            value
-                            if isinstance(value, str)
-                            else json.dumps(value)
-                            if value is not None
-                            else ""
-                        )
-                        record = {
-                            "content": text,
-                            "is_error": bool(block.get("is_error")),
-                        }
-                        if tool_use_id is not None:
-                            results_by_id[tool_use_id] = record
-                        results_by_id.setdefault("_Sequential", []).append(record)
+    results_by_id, sequential_results = _index_tool_results(events)
     calls = []
-    seq_idx = 0
-    seq_results = results_by_id.get("_Sequential", [])
     for event in events:
-        if event.get("type") == "assistant":
-            message = event.get("message")
-            content = message.get("content", []) if isinstance(message, dict) else []
-            for block in content:
-                if isinstance(block, dict) and block.get("type") == "tool_use":
-                    tool_id = block.get("id")
-                    result = results_by_id.get(tool_id) if tool_id is not None else None
-                    if (
-                        result is None
-                        and seq_idx < len(seq_results)
-                        and tool_id is None
-                    ):
-                        result = seq_results[seq_idx]
-                    seq_idx += 1
-                    calls.append((block["name"], block.get("input", {}), result))
+        if event.get("type") != "assistant":
+            continue
+        for block in _blocks_of_type(_message_content(event), "tool_use"):
+            result = _correlate_result(
+                block, len(calls), results_by_id, sequential_results
+            )
+            calls.append((block["name"], block.get("input", {}), result))
     return calls
 
 
