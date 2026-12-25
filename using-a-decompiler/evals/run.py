@@ -26,6 +26,8 @@ cover MCP tools, so --strict-mcp-config and --disallowedTools "mcp__*" keep
 the machine's MCP servers out of the session as well.
 """
 
+from __future__ import annotations
+
 import argparse
 import json
 import os

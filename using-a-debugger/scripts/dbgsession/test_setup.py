@@ -6,6 +6,7 @@ import sys
 import tarfile
 import zipfile
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
@@ -435,3 +436,45 @@ def test_extract_archive(tmp_path: Path):
         tf.addfile(info, io.BytesIO(b"hello tar"))
     _extract_archive(tar_path, dest_tar)
     assert (dest_tar / "test2.txt").read_text() == "hello tar"
+
+
+def _hide_data_filter(monkeypatch):
+    """Show ``setup`` a tarfile module without ``data_filter``, as on 3.9.6."""
+    monkeypatch.setattr(
+        setup, "tarfile", SimpleNamespace(open=tarfile.open, TarError=tarfile.TarError)
+    )
+
+
+@pytest.mark.parametrize(
+    ("name", "member_type"),
+    [("../escaped.txt", tarfile.REGTYPE), ("link", tarfile.SYMTYPE)],
+)
+def test_extract_archive_without_data_filter_refuses_unsafe_members(
+    monkeypatch, tmp_path: Path, name, member_type
+):
+    _hide_data_filter(monkeypatch)
+    tar_path = tmp_path / "unsafe.tar.gz"
+    with tarfile.open(tar_path, "w:gz") as tf:
+        info = tarfile.TarInfo(name=name)
+        info.type = member_type
+        info.linkname = "/etc"
+        tf.addfile(info)
+
+    with pytest.raises(tarfile.TarError, match="unsafe archive member"):
+        _extract_archive(tar_path, tmp_path / "out")
+    assert not (tmp_path / "escaped.txt").exists()
+
+
+def test_extract_archive_without_data_filter_extracts_plain_files(monkeypatch, tmp_path: Path):
+    _hide_data_filter(monkeypatch)
+    tar_path = tmp_path / "plain.tar.gz"
+    with tarfile.open(tar_path, "w:gz") as tf:
+        info = tarfile.TarInfo(name="netcoredbg/netcoredbg")
+        info.size = len(b"binary")
+        info.mode = 0o4755
+        tf.addfile(info, io.BytesIO(b"binary"))
+
+    _extract_archive(tar_path, tmp_path / "out")
+    extracted = tmp_path / "out" / "netcoredbg" / "netcoredbg"
+    assert extracted.read_bytes() == b"binary"
+    assert not extracted.stat().st_mode & 0o4000

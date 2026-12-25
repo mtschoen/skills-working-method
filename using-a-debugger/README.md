@@ -20,7 +20,7 @@ and `references/tooling-setup.md` is the authoritative detect-then-install guide
 | lldb (native) | macOS: Xcode CLT; Linux: distro; Windows: `winget install LLVM.LLVM` | **Windows caveat below.** |
 | cdb (native, Windows) | Windows SDK "Debugging Tools for Windows" feature | Lands under `%ProgramFiles(x86)%\Windows Kits\10\Debuggers\x64\`; the driver discovers it there even when it is not on PATH. |
 
-The driver (`scripts/dbg-session.py`) also needs **Python 3** on PATH.
+The driver (`scripts/dbg-session.py`) also needs **Python 3.9 or newer** on PATH.
 
 > **lldb caveat (Windows).** The LLVM-installer `lldb.exe` embeds CPython and needs a matching
 > **Python 3.11** runtime; without `python311.dll` reachable it crashes on launch with

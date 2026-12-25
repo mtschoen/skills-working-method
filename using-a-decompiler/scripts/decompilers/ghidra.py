@@ -5,6 +5,8 @@ written to a .bat and run through cmd, because launching analyzeHeadless.bat
 through a quoted cmd /c string from PowerShell breaks on the redirect.
 """
 
+from __future__ import annotations
+
 import hashlib
 import json
 import platform

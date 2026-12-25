@@ -87,6 +87,32 @@ jobs:
           ruff format --check scripts evals
           python -m pytest scripts evals -q -W error
 
+  # The stock macOS python3 is 3.9, so the suite must also pass there. The fleet
+  # runner image carries no 3.9 and fleet jobs must not download one, so this job
+  # runs on GitHub only.
+  python-oldest:
+    if: github.server_url == 'https://github.com'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.9'
+      - name: Install test tools
+        run: pip install pytest
+      - name: ci scripts
+        run: python -m pytest ci/ -q
+      - name: pushback
+        working-directory: pushback
+        run: python -m pytest evals/ --ignore=evals/ab/fixtures -q
+      - name: using-a-debugger
+        working-directory: using-a-debugger
+        run: python -m pytest scripts ../ci -q
+      - name: using-a-decompiler
+        working-directory: using-a-decompiler
+        run: python -m pytest scripts evals -q -W error
+
   shell:
     runs-on: ubuntu-latest
     timeout-minutes: 5

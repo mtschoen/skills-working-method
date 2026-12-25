@@ -1,5 +1,7 @@
 """cdb backend using pipe transport with .echo-token synchronisation."""
 
+from __future__ import annotations
+
 import contextlib
 import re
 import sys

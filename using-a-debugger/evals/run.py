@@ -24,6 +24,8 @@ for any OTHER installed skill, and with --tools restricted to Read/Grep/Glob
 so the agent can inspect the mock repo but never edits it.
 """
 
+from __future__ import annotations
+
 import argparse
 import json
 import os

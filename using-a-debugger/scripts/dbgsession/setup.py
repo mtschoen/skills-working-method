@@ -12,6 +12,8 @@ because the skill ships standalone into wherever the agent harness reads skills
 from.
 """
 
+from __future__ import annotations
+
 import json
 import os
 import platform
@@ -104,7 +106,24 @@ def _extract_archive(archive: Path, dest: Path) -> None:
             zf.extractall(dest)
         return
     with tarfile.open(archive) as tf:
-        tf.extractall(dest, filter="data")
+        if hasattr(tarfile, "data_filter"):
+            tf.extractall(dest, filter="data")
+        else:
+            _check_members(tf, dest)
+            tf.extractall(dest)
+
+
+def _check_members(tf: tarfile.TarFile, dest: Path) -> None:
+    """Stand in for ``filter="data"`` where it does not exist (stock macOS 3.9.6).
+
+    Stricter than the filter: only files and directories that stay inside ``dest``.
+    """
+    root = dest.resolve()
+    for member in tf.getmembers():
+        target = (root / member.name).resolve()
+        if not (member.isfile() or member.isdir()) or not target.is_relative_to(root):
+            raise tarfile.TarError(f"refusing unsafe archive member: {member.name}")
+        member.mode &= 0o755
 
 
 def install_netcoredbg(dry_run: bool) -> Result:

@@ -5,6 +5,8 @@ environment, and touch the filesystem only beyond injected paths (the /opt glob
 on non-Windows systems). Standard library only.
 """
 
+from __future__ import annotations
+
 import os
 import platform
 import re

@@ -1,5 +1,7 @@
 """lldb CLI backend using pipe transport with content-gated async stop detection."""
 
+from __future__ import annotations
+
 import contextlib
 import re
 import sys

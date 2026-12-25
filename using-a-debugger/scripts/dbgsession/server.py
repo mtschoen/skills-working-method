@@ -1,5 +1,7 @@
 """Debug session server: listens on a TCP port and dispatches verb commands to a backend."""
 
+from __future__ import annotations
+
 import os
 import socket
 import sys

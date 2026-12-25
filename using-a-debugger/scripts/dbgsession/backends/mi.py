@@ -1,5 +1,7 @@
 """GDB/MI backend for netcoredbg and gdb."""
 
+from __future__ import annotations
+
 import contextlib
 import sys
 from pathlib import Path
