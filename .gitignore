@@ -14,3 +14,4 @@ coverage.json
 **/.aislop/*
 !**/.aislop/config.yml
 
+.venv/

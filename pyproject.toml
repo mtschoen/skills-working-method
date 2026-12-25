@@ -1,0 +1,15 @@
+[project]
+name = "skills-working-method-ci"
+version = "0.0.0"
+description = "Pinned lint and test tools for CI; the skills themselves are not built from here."
+requires-python = ">=3.9"
+
+[dependency-groups]
+dev = [
+  "ruff==0.17.1",
+  "pytest",
+  "pytest-cov",
+]
+
+[tool.uv]
+package = false
