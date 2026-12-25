@@ -135,8 +135,8 @@ When using candidate address prefixes from `isil` jump targets to filter Ghidra:
 Platform: Windows (verified).
 
 ```bash
-python scripts/ghidra-decompile.py PLAYER/GameAssembly.dll --output OUT/gameassembly.c --project-dir SCRATCH/ghidra-projects --filter ApplyDamage
-python scripts/ghidra-decompile.py PLAYER/GameAssembly.dll --output OUT/gameassembly-range.c --project-dir SCRATCH/ghidra-projects --filter FUN_18013b
+python3 scripts/ghidra-decompile.py PLAYER/GameAssembly.dll --output OUT/gameassembly.c --project-dir SCRATCH/ghidra-projects --filter ApplyDamage  # Windows: use python
+python3 scripts/ghidra-decompile.py PLAYER/GameAssembly.dll --output OUT/gameassembly-range.c --project-dir SCRATCH/ghidra-projects --filter FUN_18013b
 ```
 
 Measured on the fixture: the first run (import plus analysis) took 224 s and reported zero

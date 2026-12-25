@@ -50,8 +50,8 @@ The boundary is **"does it leave artifacts beyond a single scratch file?"**
 
 **Small (announce-and-go):**
 
-- Single-file scripts (`python -c`, `node -e`)
-- REPL-style probes (`python -i`, `dotnet fsi`)
+- Single-file scripts (`python3 -c`, `node -e`; Windows: `python`)
+- REPL-style probes (`python3 -i`, `dotnet fsi`)
 - `curl` against a known endpoint
 - `<tool> --help` / version checks
 - A single file in `.agents/spikes/<slug>/probe.py` (the dir itself is the only filesystem footprint)

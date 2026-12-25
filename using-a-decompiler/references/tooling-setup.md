@@ -8,9 +8,9 @@ Linux (Arch) were verified by discovery runs on 2026-10-06. macOS is unverified 
 Platform: both.
 
 ```bash
-python scripts/setup-decompilers.py
-python scripts/setup-decompilers.py --dry-run
-python scripts/setup-decompilers.py --only ilspycmd,analyzeHeadless
+python3 scripts/setup-decompilers.py  # Windows: use python
+python3 scripts/setup-decompilers.py --dry-run
+python3 scripts/setup-decompilers.py --only ilspycmd,analyzeHeadless
 ```
 
 It detects each tool, installs what it can, and prints `present`, `installed`, `failed`, `manual`

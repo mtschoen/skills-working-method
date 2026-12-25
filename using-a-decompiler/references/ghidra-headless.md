@@ -10,9 +10,9 @@ binary under study and `GHIDRA_INSTALL_DIR` with the unpacked Ghidra release.
 Platform: both (the command construction is shared; only Windows was run).
 
 ```bash
-python scripts/ghidra-decompile.py PATH/TO/BIN --output out.c
-python scripts/ghidra-decompile.py PATH/TO/BIN --output out.c --filter ParseMFT
-python scripts/ghidra-decompile.py PATH/TO/BIN --output out.c --timeout 60
+python3 scripts/ghidra-decompile.py PATH/TO/BIN --output out.c  # Windows: use python
+python3 scripts/ghidra-decompile.py PATH/TO/BIN --output out.c --filter ParseMFT
+python3 scripts/ghidra-decompile.py PATH/TO/BIN --output out.c --timeout 60
 ```
 
 - `--filter NAME` keeps only functions whose name contains `NAME`.

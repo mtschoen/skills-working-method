@@ -39,10 +39,10 @@ pytest --profile tests/
 
 Writes `.prof` files per test. Heavyweight - use selectively when `pyinstrument` points at a hot function but doesn't show enough call depth.
 
-**`python -X importtime`** - surfaces slow imports during collection. Useful when `--collect-only` takes several seconds even before tests run.
+**`python3 -X importtime`** (Windows: `python`) - surfaces slow imports during collection. Useful when `--collect-only` takes several seconds even before tests run.
 
 ```bash
-python -X importtime -m pytest --collect-only 2>&1 | sort -t: -k2 -n | tail -20
+python3 -X importtime -m pytest --collect-only 2>&1 | sort -t: -k2 -n | tail -20
 ```
 
 **`pytest --collect-only`** - sanity check to separate collection time from test-execution time. If collection alone takes >5 seconds, the import-time tool above is the next step.

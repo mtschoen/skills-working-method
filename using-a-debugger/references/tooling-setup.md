@@ -12,9 +12,9 @@ current OS and skips any already discoverable (it reuses `discovery.find_debugge
 lldb health-check and platform-root fallbacks apply).
 
 ```bash
-python scripts/setup-debuggers.py            # ensure every relevant debugger is present
-python scripts/setup-debuggers.py --dry-run  # show what it would install, change nothing
-python scripts/setup-debuggers.py --only netcoredbg,lldb
+python3 scripts/setup-debuggers.py            # ensure every relevant debugger is present (Windows: use python)
+python3 scripts/setup-debuggers.py --dry-run  # show what it would install, change nothing
+python3 scripts/setup-debuggers.py --only netcoredbg,lldb
 ```
 
 Targets per platform: Linux installs netcoredbg/gdb/lldb, macOS installs netcoredbg/lldb,
