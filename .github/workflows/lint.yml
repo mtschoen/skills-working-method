@@ -33,9 +33,14 @@ jobs:
         if: steps.baked.outputs.python != 'true'
         with:
           python-version: '3.14'
-      - name: Install pinned ruff and test tools
+      - name: Install uv (GitHub-hosted runners only)
+        if: github.server_url == 'https://github.com'
+        run: bash ci/github-hosted-setup.sh
+      - name: Install pinned ruff and test tools from uv.lock
         shell: bash
-        run: pip install "ruff==$(cat ci/ruff-version)" pytest pytest-cov
+        run: |
+          uv sync --locked
+          echo "$GITHUB_WORKSPACE/.venv/bin" >> "$GITHUB_PATH"
       - name: ci scripts
         run: |
           ruff check ci/

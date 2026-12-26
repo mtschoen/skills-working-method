@@ -59,6 +59,20 @@ the installer and can mirror them into Claude Code, Codex, opencode,
 Antigravity, and Hermes. Each skill directory here is self-contained: `SKILL.md`
 at its root plus optional `references/`, `scripts/`, and `assets/`.
 
+## Running the checks
+
+CI takes ruff and the test tools from `uv.lock`. To use the same pins locally:
+
+```bash
+uv sync --locked
+uv run --locked python -m pytest ci -q
+uv run --locked ruff check ci
+uv run --locked ruff format --check ci
+```
+
+Each skill with its own gate runs from its own directory; the full list of
+commands is in [the lint workflow](.github/workflows/lint.yml).
+
 ## Related families
 
 - [skills-completion-discipline](https://github.com/mtschoen/skills-completion-discipline) -
