@@ -62,9 +62,9 @@ def platform_targets(system: str) -> tuple[str, ...]:
 def netcoredbg_asset_substring(system: str, machine: str) -> str | None:
     """The release-asset name fragment for this OS/arch, or None if unsupported.
 
-    netcoredbg ships win64, linux-amd64, linux-arm64, and osx-amd64 only. There
-    is no native macOS arm64 build, so Apple Silicon takes the osx-amd64 binary
-    and runs it under Rosetta 2; Windows arm64 likewise falls back to win64.
+    netcoredbg ships win64, linux-amd64, linux-arm64, and osx-arm64. There is
+    no x86_64 macOS build in the latest release, so Intel Macs are unsupported;
+    Windows arm64 falls back to win64.
     """
     system = system.lower()
     machine = machine.lower()
@@ -72,7 +72,7 @@ def netcoredbg_asset_substring(system: str, machine: str) -> str | None:
     if system == "windows":
         return "win64"
     if system == "darwin":
-        return "osx-amd64"
+        return "osx-arm64" if is_arm else None
     if system == "linux":
         return "linux-arm64" if is_arm else "linux-amd64"
     return None
@@ -103,7 +103,13 @@ def _extract_archive(archive: Path, dest: Path) -> None:
     dest.mkdir(parents=True, exist_ok=True)
     if archive.suffix == ".zip":
         with zipfile.ZipFile(archive) as zf:
-            zf.extractall(dest)
+            for info in zf.infolist():
+                extracted = zf.extract(info, dest)
+                # extract() drops Unix mode bits, which would leave the debugger
+                # not executable. Archives built on Windows record none.
+                mode = (info.external_attr >> 16) & 0o755
+                if mode and not info.is_dir():
+                    os.chmod(extracted, mode)
         return
     with tarfile.open(archive) as tf:
         if hasattr(tarfile, "data_filter"):
@@ -129,6 +135,13 @@ def _check_members(tf: tarfile.TarFile, dest: Path) -> None:
 def install_netcoredbg(dry_run: bool) -> Result:
     substring = netcoredbg_asset_substring(platform.system(), platform.machine())
     if substring is None:
+        if platform.system() == "Darwin":
+            return Result(
+                "netcoredbg",
+                "failed",
+                "netcoredbg is unsupported on Intel macOS: "
+                "the latest release has no x86_64 macOS build",
+            )
         return Result("netcoredbg", "failed", f"no release asset for {platform.machine()}")
     install_dir = netcoredbg_install_dir()
     if install_dir is None:

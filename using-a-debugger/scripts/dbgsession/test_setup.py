@@ -41,8 +41,8 @@ def test_platform_targets_per_system():
         ("Windows", "ARM64", "win64"),
         ("Linux", "x86_64", "linux-amd64"),
         ("Linux", "aarch64", "linux-arm64"),
-        ("Darwin", "x86_64", "osx-amd64"),
-        ("Darwin", "arm64", "osx-amd64"),
+        ("Darwin", "x86_64", None),
+        ("Darwin", "arm64", "osx-arm64"),
         ("Plan9", "x86_64", None),
     ],
 )
@@ -54,10 +54,12 @@ def test_select_asset_matches_and_misses():
     names = [
         "netcoredbg-linux-amd64.tar.gz",
         "netcoredbg-linux-arm64.tar.gz",
+        "netcoredbg-osx-arm64.zip",
         "netcoredbg-win64.zip",
     ]
     assert select_asset(names, "linux-arm64") == "netcoredbg-linux-arm64.tar.gz"
     assert select_asset(names, "win64") == "netcoredbg-win64.zip"
+    assert select_asset(names, "osx-arm64") == "netcoredbg-osx-arm64.zip"
     assert select_asset(names, "osx-amd64") is None
 
 
@@ -203,6 +205,17 @@ def test_install_netcoredbg_no_machine_support(monkeypatch):
     monkeypatch.setattr(setup.platform, "machine", lambda: "mips")
     result = install_netcoredbg(dry_run=False)
     assert result.status == "failed"
+
+
+def test_install_netcoredbg_intel_mac_is_unsupported(monkeypatch):
+    monkeypatch.setattr(setup.platform, "system", lambda: "Darwin")
+    monkeypatch.setattr(setup.platform, "machine", lambda: "x86_64")
+    monkeypatch.setattr(setup, "_http_get", MagicMock(side_effect=AssertionError("network")))
+
+    for dry_run in (True, False):
+        result = install_netcoredbg(dry_run=dry_run)
+        assert result.status == "failed"
+        assert "unsupported on Intel macOS" in result.detail
 
 
 def test_install_netcoredbg_no_install_dir(monkeypatch):
@@ -436,6 +449,23 @@ def test_extract_archive(tmp_path: Path):
         tf.addfile(info, io.BytesIO(b"hello tar"))
     _extract_archive(tar_path, dest_tar)
     assert (dest_tar / "test2.txt").read_text() == "hello tar"
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows has no Unix mode bits")
+def test_extract_archive_zip_restores_mode_bits(tmp_path: Path):
+    zip_path = tmp_path / "netcoredbg-osx-arm64.zip"
+    with zipfile.ZipFile(zip_path, "w") as zf:
+        for name, mode in (("netcoredbg/netcoredbg", 0o4755), ("netcoredbg/library.dll", 0o644)):
+            info = zipfile.ZipInfo(name)
+            info.external_attr = (0o100000 | mode) << 16
+            zf.writestr(info, b"binary")
+
+    _extract_archive(zip_path, tmp_path / "out")
+
+    extracted = tmp_path / "out" / "netcoredbg"
+    assert os.access(extracted / "netcoredbg", os.X_OK)
+    assert not (extracted / "netcoredbg").stat().st_mode & 0o4000
+    assert not (extracted / "library.dll").stat().st_mode & 0o111
 
 
 def _hide_data_filter(monkeypatch):

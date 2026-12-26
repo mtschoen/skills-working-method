@@ -79,9 +79,9 @@ health-check for lldb.
 
 Not distributed via package managers. Download the release artifact and extract. The
 official releases are `netcoredbg-win64.zip`, `netcoredbg-linux-amd64.tar.gz`,
-`netcoredbg-linux-arm64.tar.gz`, and `netcoredbg-osx-amd64.tar.gz` - there is **no native
-macOS arm64 build**, so Apple Silicon uses the `osx-amd64` binary under Rosetta 2 (Windows
-arm64 likewise falls back to `win64`).
+`netcoredbg-linux-arm64.tar.gz`, and `netcoredbg-osx-arm64.zip` (Apple Silicon). There is
+**no x86_64 macOS build** in the latest release, so `setup-debuggers.py` reports netcoredbg
+as unsupported on Intel Macs. Windows arm64 falls back to `win64`.
 
 ```bash
 # pick the asset for your platform from github.com/Samsung/netcoredbg/releases
