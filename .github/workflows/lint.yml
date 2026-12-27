@@ -96,7 +96,9 @@ jobs:
   # runner supplies 3.9 from its tool cache. pytest is pinned below 9 because
   # pytest 9 dropped Python 3.9.
   python-oldest:
-    runs-on: ubuntu-latest
+    # GitHub's ubuntu-latest (26.04) has no Python 3.9 build. Keep the
+    # fleet runner label and use the supported 24.04 image only on GitHub.
+    runs-on: ${{ github.server_url == 'https://github.com' && 'ubuntu-24.04' || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
