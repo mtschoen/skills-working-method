@@ -1,6 +1,6 @@
 ---
 name: simplifying-a-codebase
-description: "Use when a codebase needs a simplification pass: pre-release cleanup, dead or redundant code, duplicate or confusing APIs and concepts, over-abstraction, residue of past pivots, test bloat, a line-count alarm, or a performance pass before shipping; also when a lane or review is about to delete something because nothing calls it."
+description: "Use when a codebase needs simplification: pre-release cleanup, dead or redundant code, duplicate or confusing APIs or concepts, over-abstraction, pivot residue, test bloat, line-count alarm, pre-ship performance pass; also when a lane or review is about to delete something because nothing calls it."
 ---
 
 # Simplifying a Codebase
