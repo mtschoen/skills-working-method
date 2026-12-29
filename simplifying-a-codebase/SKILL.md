@@ -1,6 +1,6 @@
 ---
 name: simplifying-a-codebase
-description: "Use when a codebase needs simplification: pre-release cleanup, dead or redundant code, duplicate or confusing APIs or concepts, over-abstraction, pivot residue, test bloat, line-count alarm, pre-ship performance pass; also when a lane or review is about to delete something because nothing calls it."
+description: "Use when a codebase needs simplification: pre-release cleanup, dead or redundant code, duplicate or confusing APIs, over-abstraction, pivot residue, test bloat, or a performance pass; also before deleting something because nothing calls it. Audits and removes only verified redundancy."
 ---
 
 # Simplifying a Codebase
@@ -12,7 +12,8 @@ area, rather than one change. Triggers: "are we really done with release readine
 designed this from scratch, is this where we would have ended up?", a line count that alarms the
 owner, a library that grew through pivots, "find dead code, stale docs, duplicate APIs that do the
 same thing but different", a cleanup pull request that adds more than it removes, or a lane about
-to recommend deleting a script, member or test because nothing calls it.
+to recommend deleting a script, member or test because nothing calls it. Also for duplicate or confusing
+APIs or concepts, a line-count alarm, and a performance pass before shipping.
 
 Not for: executing one agreed change across call sites (effective-refactor), coverage and lint
 gates (maintaining-full-coverage), or catching shortcuts in your own draft (escalate-over-shortcut).
