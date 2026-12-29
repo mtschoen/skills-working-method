@@ -1,6 +1,6 @@
 ---
 name: fixing-desktop-ui-bugs
-description: "Use when desktop GUI bugs need a running app: clipped, blank, misaligned controls, unknown session triggers, or needs-operator reports; before computer use, synthetic input, process kills, or asking the owner to click. Reproduces transitions and verifies measured fixes without taking over the desktop."
+description: "Use when desktop GUI bugs need a running app: clipped, blank, misaligned controls, unknown session triggers, or needs-operator reports; before computer use, synthetic input, process kills, or asking the owner to click. Reproduces transitions, verifies measured fixes without taking over the desktop."
 ---
 
 # Fixing desktop UI bugs

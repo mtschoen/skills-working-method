@@ -7,31 +7,27 @@ description: "Use when extended reading or thinking could be replaced by a small
 
 ## When to use
 
-Use when about to do extended Read/Grep/thinking on a question whose answer is observable behavior
-of an external system, library, framework, or runtime - prefer learning from running code in a
-scratch dir over inferring from docs. Suppressed when the question is about THIS codebase, is
-subjective/design, or has already been spiked (check ~/.agents/memories/spike_*.md first). Fires
-phase-agnostically - during brainstorming, plan-writing, AND mid-implementation.
+Prefer a scratch probe to extended Read/Grep or inference in any work phase, excluding this codebase, subjective design, and questions already spiked.
+Apply during brainstorming, plan-writing and mid-implementation.
 
 ## Why this skill exists
 
-The agent's default is to read more, search more, think more - even when running code would resolve the question in five minutes. That habit costs sessions: long Read/Grep loops produce confidence-without-evidence, and architectural decisions get made on training-data hunches that fall over on first contact with the actual system.
-
-**Failure mode this skill prevents:** spending 20 minutes "researching" what a 2-minute spike would conclusively answer, then making a decision on inferred behavior that turns out wrong.
-
-**Failure mode this skill must NOT create:** the agent constantly spins up scratch projects to "be thorough," scattering artifacts, blowing the auth-prompt budget on package installs, avoiding the real codebase. The skill is tightly gated.
+Running code can settle a question in five minutes. Don't spend 20 minutes
+inferring what a 2-minute spike would prove. Conversely, needless scratch
+projects scatter artifacts, consume install approvals and distract from real code.
 
 ## The trigger moment
 
-Fires when the agent catches itself reaching for one of these defaults:
+Watch for:
 
 - "Let me read more docs about how X behaves."
 - "Let me grep across other projects for how this is usually done."
 - "Let me think through whether Y will work."
 
-...AND the question is about **observable behavior of an external system** (library, framework, runtime, host environment, third-party API) AND a small experiment could produce a definitive answer.
-
-(Web-search is a natural fourth signal but is parked - the `research-first` skill's prompt-submit hook, if installed, already pushes the agent toward WebSearch on design / planning prompts; pairing the spike skill on that signal would over-fire. The three signals above carry the action-bias for now. Division of labor: research-first is *look it up*; this skill is *run it and observe*.)
+Act on these only if a small experiment can definitively answer a question
+about **observable external behavior** (library, framework, runtime, host
+environment, third-party API). WebSearch alone isn't a trigger: the optional
+`research-first` prompt-submit hook already prompts lookup during design and planning.
 
 ## The four suppression gates
 
@@ -39,10 +35,10 @@ Before firing, silently answer. If any is "yes," don't spike - fall back to the 
 
 1. **Is this about THIS codebase?** -> Read the code or write a test against it. Spike scope is for external/unknown systems.
 2. **Is the answer subjective / a design opinion?** -> No experiment can resolve "which feels nicer." Reason it out.
-3. **Have I (or have past sessions) already spiked this?** -> Check `~/.agents/memories/spike_registry.md` first, then glob `~/.agents/memories/spike_*.md`. If found, cite and skip.
+3. **Already spiked this session or earlier?** -> Run the ordered pre-spike check below. Cite and skip on a hit.
 4. **Did the user just say "just answer"?** -> Last-message override beats the skill.
 
-Note: "authoritative docs exist" is deliberately NOT a suppression gate. Even when docs exist, prefer running code to reading. Reinforces the bias toward action.
+Authoritative docs alone don't suppress a spike. Prefer running code.
 
 ## Tiering - small vs. medium+
 
@@ -80,7 +76,7 @@ Ask format:
 
 **Slug:** kebab-case, 2-4 words. `httpx-redirect-schemes`, `unity-batch-mode-exit-codes`. On collision (a slug already exists), append a date suffix (e.g., `-20260508`).
 
-**Hygiene:** spike code is exempt from TDD, smoke-test, maintaining-full-coverage, and verification-before-completion (see "Exemptions" below). Happy path only. Sloppy is fine. The spike's only verification is "did the code run and produce the answer."
+**Hygiene:** rough happy-path code suffices in scratch. Verify only that it ran and answered the question (see exemptions below).
 
 ## Memory layer
 
@@ -106,8 +102,6 @@ type: spike
 <free-form narrative: what you tried, what surprised you, gotchas, references to docs that turned out wrong>
 ```
 
-The bar is low - it's a breadcrumb for future-you. Always written.
-
 ### Curated registry (sometimes)
 
 `~/.agents/memories/spike_registry.md`:
@@ -132,7 +126,7 @@ After the spike concludes, silently answer:
 - **Yes** -> append a registry line. (Generally useful: library quirks, runtime behavior, host-environment facts, framework gotchas.)
 - **No** -> leave as note-only. (Project-specific: how *this* particular service's auth flow works, what *this* schema looks like.)
 
-Not gated on user approval. Cheap, append-only, easy to prune later.
+No user approval needed; entries are cheap and easy to prune later.
 
 ## Pre-spike check
 
@@ -157,8 +151,6 @@ When the spike yields keep-able code, present three options:
 
 If promoted, the per-topic note gains a line: `**Promoted to:** <path>`.
 
-Promotion crosses a hygiene boundary. Once code lands in the project tree, TDD / smoke-test / maintaining-full-coverage / verification-before-completion **re-engage**. Don't carry the "sloppy is fine" license into production code.
-
 ## Exemptions from adjacent skills (while in scratch)
 
 Spike code is exempt from:
@@ -168,7 +160,7 @@ Spike code is exempt from:
 - `maintaining-full-coverage` - out of scope until promotion.
 - `superpowers:verification-before-completion` - the spike's "completion" is "the answer," not "the code is shipped."
 
-All re-engage on promotion.
+All four re-engage on promotion into the project tree.
 
 ## Examples
 
@@ -239,11 +231,11 @@ Before reporting back to the user:
 
 ## Anti-patterns
 
-- **Spiking on the user's codebase.** "Let me write a quick test to see how their `parseConfig` behaves" - that's READING with extra steps. Just read it.
-- **Spiking to look thorough.** If reading the official docs answers it in one Fetch, do that. The skill's bias toward action is calibrated against a real read-loop, not against five-minute single-page lookups.
-- **Skipping the prior-spike check.** Cross-session memory only works if every spike checks `~/.agents/memories/` first. Re-deriving an answer that's already on disk is wasted session.
-- **Skipping the per-topic note.** Without the note, the next session re-spikes. The note is the value; the scratch code is incidental.
-- **Carrying "sloppy is fine" into promoted code.** Once promotion happens, full discipline re-engages.
-- **Manufacturing "general usefulness" to register every spike.** The registry's value is its curation. If everything is generally useful, nothing is.
-- **Auto-promoting without the gate.** The user picks promotion, not the agent.
-- **Spiking on a subjective question.** "Should we use axios or fetch" doesn't have an experiment-resolvable answer about the fundamental choice - though "does fetch handle X edge case" might. Frame tightly or don't spike.
+- **Probing local code:** read `parseConfig` instead.
+- **Spiking for appearances:** if official docs answer in one Fetch, use it. A five-minute single-page lookup isn't a read loop.
+- **Repeating work:** check `~/.agents/memories/` first.
+- **Skipping the note:** future sessions need the answer more than the scratch code.
+- **Keeping scratch exemptions after promotion:** once code is promoted, restore production discipline.
+- **Registering everything:** don't invent cross-project usefulness.
+- **Auto-promoting:** only the user chooses promotion.
+- **Testing opinions:** "Should we use axios or fetch" is subjective; "does fetch handle X edge case" may be testable. Narrow or skip.

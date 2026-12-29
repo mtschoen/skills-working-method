@@ -5,34 +5,19 @@ description: "Use when measured slow test runs block iteration: multi-minute run
 
 # Fast Tests
 
-Integration tests are the authoritative signal - they verify the product works.
-If they're slow, the answer is to **speed up the setup**, not to replace them with unit-level mocks that pretend to verify behavior.
-The bias toward unit testing assumes unit correctness implies system correctness; in practice the interesting bugs live at integration boundaries (DPI mismatches, launcher indirection, codec queues, protocol drift).
-None of those show up in unit tests.
-This skill reinforces that bias and gives the agent techniques to make integration tests cheap enough that they ARE the fast path.
+**Speed up setup, preserve real integration.** Unit mocks miss boundary failures:
+DPI mismatches, launcher indirection, codec queues and protocol drift.
 
 ## When to use
 
-Use when the agent observes slow test runs in this session: multi-minute wall clock, repeated
-re-runs blocking iteration, tests dominating the inner loop, thousands of subprocess spawns, or
-coverage/instrumentation overhead. Do not use merely because a test being authored is an integration
-test or involves sleeps, timeouts, external services, or fixture-heavy setup; writing-tests owns
-authoring until measured slowness blocks the loop.
+Use only when measured slowness blocks iteration this session:
 
-- You're in a session and the test run wall clock is multi-minute - every fix-and-rerun cycle is blocked by waiting.
-- Repeated re-runs are dominating the inner loop: you fix one thing, re-run, wait, fix another, re-run, wait.
-- Profiling shows integration tests spinning up real services, databases, or browsers are
-  blocking the loop.
-- Profiling shows explicit `sleep()`, timeout-driven assertions, external services, network
-  access, or heavy fixture setup dominates the loop.
+- Multi-minute runs, repeated waits, thousands of subprocess spawns or coverage/instrumentation overhead dominate the inner loop.
+- Profiling points to starting services, databases or browsers, explicit `sleep()`, timeout-driven assertions, external services, network access or heavy fixtures.
 
-If the test loop is fast, do not invoke this skill merely because a test being authored has one
-of those risk shapes. `writing-tests` owns that authoring decision; return here if measurement
-shows that the resulting loop is slow.
+Integration or these risks alone don't qualify: writing-tests owns test authoring until measured slowness blocks the loop.
 
 ## When NOT to use
-
-This skill is about the inner loop only. Explicit scope boundaries:
 
 - **Test correctness** - whether to write a test, what to test, or how to structure assertions:
   that's `superpowers:test-driven-development`.
@@ -48,31 +33,24 @@ This skill is about the inner loop only. Explicit scope boundaries:
 
 ## The decision tree
 
-Profile first.
-Every branch below starts from a profile result - not from guessing.
-Running the suite under a profiler takes two minutes; it changes which lever you reach for.
-Don't skip the profile step to go straight to "I'll add parallelism" - you'll spend a session applying the wrong fix.
+**Profile first - never guess.** Every branch below starts from a profile result;
+do not skip profiling to jump straight to parallelism. Look for which *phase* is slow
+(fixture setup, teardown or body), not merely which test.
 
 **How to profile:** for Python, `pytest --durations=20` surfaces the 20 slowest test items immediately;
 for deeper fixture attribution use `pytest-profiling` or `py-spy`.
 For JVM, Gradle's `--profile` flag writes an HTML report; for Maven, `mvn test -Dsurefire.reportFormat=brief`.
 For .NET, `dotnet test --logger "console;verbosity=detailed"` shows per-test timing.
-The cue you're looking for is not "which test is slow" but "which *phase* of which test is slow" -
-fixture setup, teardown, or body.
 
-**Before picking a lever for one specific slow test, ask whether it earns its cost.**
-Four shapes are often cheaper to remove or fix than to speed up: a test that reruns a gate
-the CI already runs, a scan of the whole real workspace where a small temporary tree proves
-the same logic, an assertion that only pins prose, and a test that would pass even if the
-code did nothing. Real behavior and drift contracts need a named surviving guard before
-their tests go. For wording-only or wholly vacuous checks, record why there is nothing to
-preserve; if a vacuous test was meant to guard real behavior, repair or replace it first.
-Speed never licenses weakening a real guard. Table, checks and actions:
-`references/worth-running.md`.
+**Does the slow test earn its cost?** Before optimizing it, check four cases:
+repeated CI gates, real workspace scans a small temporary tree could replace, prose-only
+assertions and tests that pass even if the code does nothing. Before removal,
+name a surviving guard for real behavior and drift contracts. For wording-only
+or wholly vacuous checks, record why nothing needs preserving. Repair or replace
+vacuous checks meant to guard real behavior first. See `references/worth-running.md`.
 
 1. **Profile shows setup / fixtures heavy (>40% of wall clock in fixture code, database migrations,
    or test wiring)** -> amortize the expensive setup across the maximum number of tests.
-   The goal is to pay the expensive setup cost once and let many tests share the result.
    For pytest this means session-scoped or module-scoped fixtures; for JUnit 5 this means
    `@TestInstance(Lifecycle.PER_CLASS)` + `@BeforeAll`; for xUnit this means `IClassFixture`
    or `ICollectionFixture`.
@@ -80,43 +58,29 @@ Speed never licenses weakening a real guard. Table, checks and actions:
    If the fixture outlives a single test class - a database container, a browser instance, a running
    daemon - that's a persistent environment: see `references/persistent-environments.md`.
 
-2. **Profile shows cold-start downloads or first-run compilation eating time (model weights,
-   package caches, JIT warm-up, emulator first-boot)** -> prime the cache before the suite runs.
-   Warm once, reuse many.
-   The key distinction: cold-start costs are one-time per environment, not one-time per test -
-   so the fix is environment-level, not fixture-level.
-   A CI job that caches compiled JVM bytecode between runs, a container image that bakes in the
-   emulator snapshot, a Python `.pth` that pre-imports the heavy module.
+2. **Cold downloads or first-run compilation** (model weights, package caches,
+   JIT warm-up, emulator first-boot) -> prime caches before the suite, once per
+   environment rather than per fixture. Cache compiled JVM bytecode across CI runs,
+   bake an emulator snapshot into a container or pre-import via Python `.pth`.
    See `references/pre-warming.md`.
 
-3. **Profile shows sequential runs, low CPU utilization, and no shared mutable state** ->
-   run tests in parallel.
-   Pytest-xdist, Gradle parallel test execution, xUnit parallel collections.
-   The speedup is proportional to the number of workers you can run without resource conflicts;
-   the danger is hidden shared state (global singletons, ambient environment variables,
-   in-process caches) that produces intermittent failures when tests stop running serially.
-   Before enabling parallelism, audit for shared mutable state - the audit is faster than
-   debugging a flaky parallel suite after the fact.
+3. **Sequential runs, low CPU, no shared mutable state** -> parallelize with
+   pytest-xdist, Gradle parallel test execution or xUnit parallel collections.
+   First audit global singletons, ambient environment variables and in-process
+   caches for hidden shared state that causes flakes. Scale workers only as far
+   as resources permit without conflicts.
    See `references/parallelism.md`.
 
-4. **Profile shows one or a handful of specific slow tests (explicit `sleep()`, network timeout,
-   polling loop)** -> reduce or eliminate the sleep.
-   The common forms: a `sleep(5)` that waits for an async event (replace with polling + timeout
-   or an event/signal); a network call with a 30-second default timeout (reduce or replace with
-   a mock at the socket boundary); a polling loop waiting for a condition (replace with a callback
-   or observable).
-   Mock at the real external boundary - the network socket, the OS timer - not at the boundary
-   you own.
-   Mocking your own event bus to avoid the wait is mocking a boundary you control;
-   the slow path still exists in production.
-   See `references/pitfalls.md` for the full anti-pattern catalogue.
+4. **One or a handful of specific slow tests (explicit `sleep()`, network timeout, polling loop)** -> cut waits. Replace async `sleep(5)`
+   with polling + timeout or an event/signal; reduce a 30-second network default
+   timeout or mock the socket; replace condition polling with a callback or
+   observable. Mock only external boundaries (socket, OS timer). Mocking your
+   event bus hides the production wait. See `references/pitfalls.md`.
 
-5. **Profile shows process or resource leaks (tests getting slower over the run, leftover daemons,
-   port conflicts, memory growing)** -> kill leaked processes and restore isolation between tests.
-   The symptom is a suite that passes when run in isolation but gets slower or flakier as the run
-   progresses.
-   The cause is usually a test that starts a subprocess, opens a socket, or acquires a resource
-   and doesn't clean up on failure.
+5. **Process or resource leaks** (leftover daemons, port conflicts, growing memory,
+   isolated passes but progressively slower or flakier runs) -> kill leaked
+   processes and restore isolation. Check subprocess, socket and other resource
+   cleanup on failure.
    On Windows, use job objects or a snapshot-then-kill-tree on teardown.
    On Unix, track the parent PID and kill the process group.
    See `references/process-cleanup.md`.
@@ -131,132 +95,77 @@ Speed never licenses weakening a real guard. Table, checks and actions:
    fast tier, a 2-second unit test that starts a subprocess goes in the slow tier.
    See `references/tiering.md`.
 
-7. **Profile shows subprocess spawn volume dominating (hundreds to thousands of short-lived
-   processes - git, CLI tools, compilers - workers I/O-blocked on process creation, low CPU
-   despite parallelism already being on)** -> census the spawns, then do less of them.
-   Instrument the project's sanctioned subprocess chokepoint (the wrapper module all calls
-   route through) to record argv, cwd, and the calling stack per spawn for one suite run -
-   stack attribution separates fixture spawns from production-code spawns for free.
-   Attack in this order: (a) production-side redundancy - identical argv+cwd with no state
-   mutation between the calls is pure waste, and removing it speeds production too;
-   (b) a verified fake at the chokepoint seam for tests that assert orchestration rather
-   than the external tool's semantics - see `references/verified-fakes.md` for the
-   contract-suite requirement that separates this from a mock that fakes the verify, and
-   for the payoff-floor measurement to do FIRST.
-   Regression-guard the win by asserting on spawn counts, not wall clock - counts are
-   deterministic and load-independent.
+7. **Spawn volume dominates** (hundreds to thousands of short-lived git, CLI or
+   compiler processes, workers I/O-blocked on creation, low CPU despite parallelism)
+   -> census then cut launches. Instrument the sanctioned wrapper all calls use
+   for one suite run. Record argv, cwd and calling stack per spawn to distinguish
+   fixture and production calls. First remove redundant production calls (same
+   argv+cwd, no intervening state mutation). Then consider a verified wrapper fake
+   only for orchestration tests, never for external tool semantics. Measure the
+   payoff floor **before** faking and require the contract suite in
+   `references/verified-fakes.md`. Guard gains with deterministic, load-independent
+   spawn counts, not wall clock.
 
-8. **Profile or census shows redundant tests (many tests through the same path differing by
-   one input, several tests repeating the same act, tests whose only assertion is that a mock
-   was called for an incidental interaction, tests of code verified internally unreachable)** -> fold or delete them.
-   Removing a redundant test is not skipping a test: the behavior stays asserted, by fewer
-   functions.
-   Hand off to `writing-tests`, which owns the consolidation moves and the safe-deletion
-   procedure (`references/suite-lifecycle.md` there): coverage verified unchanged, the
-   surviving case shown to go red when its guarded line breaks, regression guards kept by
-   name.
-   Size the payoff honestly before starting: wall time is won in the slow tail.
-   Distinguish fewer functions from fewer executed items: folding N same-path functions
-   into one parametrized function reduces maintenance surface and module definition overhead,
-   but preserves N collected items, N body executions, and N function-scoped fixture setups.
-   Per-item harness overhead is not eliminated by the function-count delta alone.
-   Attribute runtime savings only to measured reductions in repeated acts, amortized
-   setup or fixture lifecycles, or avoided process spawns. Folding tests that each spawn a
-   process or rebuild heavy state pays in minutes only when the repeated spawn or setup
-   itself is eliminated.
+8. **Profile or census shows redundancy** (same path differing by one input,
+   repeated act, incidental mock call as sole assertion, verified internally
+   unreachable code) -> fold or delete via `writing-tests` and its
+   `references/suite-lifecycle.md`. Verify unchanged coverage, show the surviving
+   case fails when its guarded line breaks and retain named regression guards.
 
-A note on levers that swap the measurement instrumentation itself (a coverage tracer core,
-a profiler mode): A/B the semantic OUTPUT as well as the wall clock.
-Run the suite both ways and diff the coverage report line-by-line before flipping anything a
-gate reads.
-Tracer cores differ at the margins (generator delegation, teardown timing) - lines can shift
-from covered to missed while every test still passes, and at a 100% floor any shifted line is
-a red gate.
-"Same results, just faster" is a claim to verify, not assume.
+   Estimate payoff in the slow tail first. Parametrizing N same-path functions
+   cuts maintenance and module definition costs but leaves N collected items,
+   N body executions and N function-scoped fixture setups. Credit runtime gains
+   only for measured reductions in repeated acts, amortized setup or fixture
+   lifecycles, or avoided spawns. Saving minutes requires cutting the repeated
+   launches or heavy setup themselves.
 
-If none of these branches fits and the slowness seems structural - the code's design makes cheap
-testing impossible without weakening the assertions - the solution is to restructure the production
-code, not to exclude tests or weaken assertions (Principle 5).
-The coverage-side detail - restructuring away exclusions and unreachable branches - lives in `maintaining-full-coverage`.
+**Swapping instrumentation** (coverage tracer core, profiler mode): run both ways.
+Compare wall clock and diff coverage line by line before changing anything a
+gate reads. Generator delegation or teardown timing can shift a covered line
+to missed, failing a 100% floor even with all tests green.
+
+If no branch fits and design prevents cheap, honest testing, restructure production
+code (Principle 5). Never exclude tests or weaken assertions. See
+`maintaining-full-coverage` for exclusions and unreachable branches.
 
 ## Principles
 
 **1. Integration tests are the authoritative signal.**
 
-A passing integration test means the product works.
-A passing unit test means the unit works - which is a necessary but not sufficient condition.
-The interesting failures live at boundaries: the unit tests pass, the product ships, the bug fires
-in prod because the interface contract drifted.
-Write tests that exercise the real system path.
-Treat the impulse to swap integration coverage for unit coverage as a red flag, not a speedup.
+Exercise the real system path. Unit correctness is necessary but can't prove
+the product works. Treat replacing integration coverage with unit tests as a red flag.
 
 **2. Profile before optimizing.**
 
-Optimization without measurement is guessing.
-The slow part of your suite is almost never what you think it is until you look.
-Profile the first time you're tempted to reach for a structural fix - a 10-minute run often has a
-20-second hotspot that a two-line fixture change eliminates.
-The failure mode is applying the wrong lever (parallelism when the bottleneck is a single 5-minute
-setup) and being surprised when nothing gets faster.
+Profile before any optimization, and at the first impulse to restructure. A two-line fixture change may cut
+a 20-second hotspot from a 10-minute run; parallelism can't fix a single 5-minute setup.
 
 **3. Speed up SETUP, not the test.**
 
-The test body - the assertions, the interaction with the system under test - is usually cheap.
-The expensive part is what happens before the first assertion: spinning up an emulator, running
-migrations, wiring a DI container, downloading a model.
-That's the target.
-What speed never buys is a weaker assertion or a lower coverage number: if either would move,
-you've left this skill's territory and entered the next failure mode.
-Folding redundant tests moves neither, which is why it is a branch of the tree (8) and why it
-runs through the `writing-tests` procedure that proves so.
+Target emulator startup, migrations, DI wiring or model downloads before the
+usually cheap body. Preserve assertions and coverage; prove both when folding (8).
 
 **4. Tier by wall clock, not by unit-vs-integration.**
 
-"Unit" and "integration" are architectural categories. "Fast" and "slow" are measured categories.
-A 20ms integration test belongs in the fast tier.
-A 90-second unit test that spawns a subprocess belongs in the slow tier.
-Tiering by architecture produces wrong splits that either over-include slow tests in the inner loop
-or under-include fast integration tests that would have been cheap to run.
-Tier by elapsed time - set a threshold (e.g., 500ms), measure each test, assign accordingly.
+Measure each test against the threshold (e.g., 500ms): a 20ms integration test
+is fast; a 90-second subprocess unit test is slow.
 
 **5. Restructure code, not the coverage gate.**
 
-When a test is slow because the production code tangles a slow dependency where it doesn't
-belong, refactor the production code so the dependency is injectable. This is the
-"Restructure Over Exclude" rule from the **maintaining-full-coverage** skill, which owns the
-full statement and worked examples - the move is identical here, applied to speed instead of
-coverage.
-
-The converse also holds: sometimes tests are slow because PRODUCTION is slow.
-A suite that drives real orchestration is the first profiler honest enough to bill you for
-every redundant subprocess, duplicate fetch, and re-derived state - multiplied by every test
-that exercises the path.
-When the profile shows production doing wasted work, fixing production IS the test speedup,
-and this is one of the few sanctioned cases where production code changes for the sake of
-tests: the contortion is simultaneously a straight production win, because the same duplicate
-call is waste in every live run.
-Distinguish this from adding test-only knobs or seams production never exercises - that is
-still an `escalate-over-shortcut` event.
+Make misplaced slow dependencies injectable ("Restructure Over Exclude" in
+`maintaining-full-coverage`). If profiling reveals redundant production spawns,
+duplicate fetches or re-derived state, fix production: live runs benefit too.
+Test-only knobs or seams production never uses trigger `escalate-over-shortcut`.
 
 **6. Mock at genuine external boundaries only - never at boundaries you own.**
 
-A mock is an assertion that the real thing would be called.
-Mock the database driver, the HTTP socket, the OS timer - things outside your process that you
-genuinely cannot own.
-Do not mock your own service layer, your own repository, your own interface between two modules
-you control.
-Mocking your own boundaries means you're no longer testing the integration.
-The test passes because the mock says it passes, not because the product works.
+Mock the external database driver, HTTP socket or OS timer. Mocking your service
+layer, repository or interfaces between owned modules bypasses the integration.
 
-One exception, earned rather than assumed: a **verified fake** of an owned seam is legitimate
-when a contract suite runs the same parametrized tests against the real implementation AND the
-fake, pinning every behavior the fake models.
-The contract suite is the load-bearing part - without it, the fake is just a mock that fakes
-the verify.
-Swapping in a different real implementation of the external tool (an in-process library
-reimplementation) is NOT this pattern: it changes the system under test instead of modeling
-the seam.
-Full pattern, economics, and migration order: `references/verified-fakes.md`.
+Only a **verified fake** may stand in for an owned seam: run the same parametrized
+contract tests against real and fake for every modeled behavior. An in-process
+library reimplementation changes the system under test and doesn't qualify.
+See `references/verified-fakes.md` for economics and migration order.
 
 ## Rationalization table
 
@@ -290,44 +199,21 @@ Full pattern, economics, and migration order: `references/verified-fakes.md`.
 
 ## Integration notes
 
-**`maintaining-full-coverage`** - orthogonal axes.
-Speed never licenses skipping a test, weakening an assertion, or lowering coverage.
-*Tiering* means "run less often in the dev inner loop," never "omit from the suite" - the full
-suite still runs in CI, pre-commit, and before claiming done; coverage stays 100%.
-Consolidating redundant tests is neither skipping nor tiering: its completion gate requires
-that pass on every change, and fewer test lines with coverage held is a good outcome.
-Both skills agree on restructure-over-exclude - `maintaining-full-coverage` carries the worked examples.
-Both reject mocking-owned-boundaries.
-If speed pressure is eroding coverage, that's a `maintaining-full-coverage` event, not a
-fast-tests trade-off.
+**`maintaining-full-coverage`** handles coverage pressure. Never skip tests, let
+speed dictate which tests get written, weaken assertions or lower coverage. Tiering changes only local frequency:
+run the full suite in CI, pre-commit and before claiming done; keep 100%.
+Consolidating redundant tests is neither skipping nor tiering: `maintaining-full-coverage`'s completion gate requires that pass on every change, and fewer test lines with coverage held is a win.
 
-**`smoke-test`** - orthogonal layers.
-`smoke-test` is the outer-loop verify: "does the product work after this change?"
-Fast-tests is the inner-loop mechanic: "how quickly can I re-verify during development?"
-No overlap.
-Both share the underlying premise that tests passing != product working unless the tests are
-actually exercising the product.
+**`smoke-test`** verifies the product after changes regardless of suite speed.
+Passing tests count only if they exercise the product.
 
-**`escalate-over-shortcut`** - partner skill for when no
-fast-tests lever fits.
-If you find yourself reaching for `[ExcludeFromCodeCoverage]` on a slow class, hard-coding an
-emulator-specific shortcut, or swapping a real component for a mock just to skip its startup cost,
-that's not a fast-tests technique - that's a hack.
-Escalate, don't ship.
+**`escalate-over-shortcut`** - escalate immediately rather than ship a fake pass:
+`[ExcludeFromCodeCoverage]` on a slow class, hard-coded emulator shortcut or
+real component mocked to skip startup.
 
-**`writing-tests` and `superpowers:test-driven-development`** - upstream.
-`writing-tests` owns the authoring moment, including integration tests, sleeps, timeouts,
-external services, and fixture-heavy setup, and it owns merging and deleting tests: branch 8
-hands off to it. Test-driven development owns what to test and the red-green sequence.
-Fast-tests picks up only after measured slowness blocks the loop.
+**`writing-tests`** owns authoring, merging and deletion (branch 8);
+**`superpowers:test-driven-development`** owns what to test and red-green.
 
-**`superpowers:dispatching-parallel-agents`** - parallel fan-outs that share a persistent
-emulator or daemon need coordination.
-Multiple subagents binding the same port, writing to the same test database, or competing for a
-fixed-count emulator license all produce flaky or hanging test runs.
-Coordination patterns are covered in `references/persistent-environments.md`.
-
-Don't let speed pressure drive *which* tests get written (that's `maintaining-full-coverage`'s
-fight), whether `smoke-test` runs (it's cheap regardless of suite speed), or silently become
-"make this fake-pass" (escalate the moment that temptation surfaces - the test suite's job is to
-tell the truth).
+**`superpowers:dispatching-parallel-agents`** - coordinate shared persistent
+emulators and daemons via `references/persistent-environments.md`. Contention
+for ports, test databases or fixed-count emulator licenses causes flakes and hangs.

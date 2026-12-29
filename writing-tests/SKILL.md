@@ -1,51 +1,36 @@
 ---
 name: writing-tests
-description: "Use when writing, changing, parametrizing, merging, or deleting tests, fixtures, or doubles; handling real resources, timing, call counts, flakes, duplicates, consolidation, or removal gates. Removes uncontrolled dependencies and preserves meaningful coverage; fast-tests owns measured slow loops and suite performance."
+description: "Use when writing, changing, parametrizing, merging, or deleting tests, fixtures, or doubles; handling real resources, timing, call counts, flakes, duplicates, consolidation, or removal gates. Removes uncontrolled dependencies and preserves meaningful coverage; fast-tests owns measured slow loops."
 ---
 
 # Writing Tests
 
 ## Overview
 
-A test is a claim about behavior that a machine can re-check forever. Most bad tests
-fail that definition in one of two ways: they check something other than the behavior
-(a call count, an elapsed duration, a mock's own configuration), or they re-check it
-unreliably because the test depends on something the test does not control.
+Test repeatable behavior, not incidental counts, elapsed time or a mock's own configuration.
 
-**Core principle: remove the dependency, do not enlarge the number.**
+**Remove the dependency, do not enlarge the number.** Four changes hide
+nondeterminism: wider tolerances, longer timeouts, retry decorators and raising `sleep` from 1 to 5.
+Inject the clock or bytes, run pure logic in-process or fake the awaited outcome.
 
-A wider tolerance, a longer timeout, a retry decorator, a `sleep` bumped from 1 to 5:
-these are the same move wearing four costumes. Each makes the failure rarer without
-making the test deterministic, and each hides that the test is asserting on something
-nobody owns. The fix is always to take the uncontrolled thing out of the test: inject
-the clock, inject the bytes, run the subject in-process, fake the outcome you were
-waiting for.
-
-The second principle follows from the first: **a suite's cost is a design output, not
-a fact of nature.** Optimize for cost, hold coverage at 100 percent, report the count.
-Good gates (a coverage ratchet, a removal gate, a regression guard per fix) only ever
-ask for more, so the suite grows unless every change pushes back: an authoring order
-that reaches for an existing test before a new one, a consolidation pass before
-declaring done, and a periodic census.
+**Design for cost.** Hold coverage at 100 percent and report the count. Counter
+growth from coverage ratchets, removal gates and regression guards by reusing
+tests first, consolidating before completion and taking a periodic census.
 
 ## When to use
 
-Use when about to write, change, parametrize, or delete a test, fixture, or test double, including
-an integration test or one involving a real process, socket, external service, real home directory,
-heavy fixture setup, sleep, or timeout; when asserting on elapsed time, call counts, or clock-read
-order; when changing a flaky, intermittent, or transient test; when near-duplicate tests differ by
-one literal; when coverage has just reached the bar and the tests the change added have not been
-consolidated; or when deciding whether a test may be merged or deleted under a coverage ratchet or
-test-removal gate. Do not use after measured test slowness is blocking the loop or for a suite-wide
-performance pass; fast-tests owns those.
+Before writing, changing, parametrizing, merging or deleting a test, fixture,
+double or fake, including:
 
-- Covering new behavior, or guarding a fix you are about to make.
-- Coverage just reached the bar and you are about to declare done.
-- Writing or extending a fixture, a test double, or a fake.
-- Reaching for a real process, socket, device, clock, or home directory in a test.
-- Reaching for a number: a timeout, a tolerance, a sleep, a retry count, a call count.
-- Changing a test because it started failing "sometimes".
-- Deciding whether a test may be merged into another or deleted.
+- Covering new behavior or guarding a pending fix.
+- Integration tests, heavy fixture setup, real processes, sockets, devices, external services, clocks or home directories.
+- Timeouts, tolerances, sleeps, retry counts, elapsed time, call counts or clock-read order.
+- Flaky, intermittent or transient failures; near-duplicates differing by one literal.
+- Consolidating additions once coverage reaches the bar, before declaring done.
+- Merge or deletion decisions under a coverage ratchet or test-removal gate.
+
+Hand off when measured slowness blocks iteration or for a suite-wide performance
+pass: fast-tests owns measured slow loops and suite performance.
 
 ## When NOT to use - the handoffs
 
@@ -57,41 +42,28 @@ performance pass; fast-tests owns those.
 | Confirming the product works after a change | `smoke-test` |
 | No honest test is reachable and you are tempted to fake one | `escalate-over-shortcut` |
 
-This skill sits between them: `test-driven-development` says the failing test comes
-first, this skill says what shape it takes and where it goes, `fast-tests` says what to
-do when the loop is slow anyway, and `maintaining-full-coverage` decides whether you
-are done and sends you back here to consolidate before you say so.
-
 ## Before you write the test: four questions
 
-Answer all four before typing. Each has a wrong default that costs later.
+Answer all four before typing:
 
-1. **What behavior?** Name the observable outcome in one sentence, without naming a
-   function. "Invalid schema exits with status 2" is a behavior. "`validate` is called
-   once" is a mechanism. If you can only phrase it as a mechanism, you are about to
-   couple the test to implementation detail.
-2. **At which seam?** Find the narrowest seam at which the behavior is observable and
-   the uncontrolled world is excluded. Prefer the public entry point of the unit over
-   its internals (one honest test through the front door covers many lines), and prefer
-   an injected collaborator over the real resource behind it. The wrong default is to
-   reach for the real thing because it is already there. An underscore-prefixed import
-   in a test is a prompt to test through the caller, or to question whether the helper
-   should exist.
-3. **In which tier?** Tier by measured duration and reliability, not by architectural
-   label. A cheap, deterministic integration test belongs in the per-change gate. A
-   slow or unreliable test belongs in a slower tier even if it is called a unit test.
-   Real processes, networks, hardware, and clocks are risk signals to measure, not an
-   automatic reason to schedule a test. `fast-tests` owns the tiering mechanics.
-4. **Which existing test is nearest?** Search for the behavior, not the function name,
-   then follow the authoring order below: an assertion or a case added to that test
-   comes before a new function. A new function with one more near-duplicate body is the
-   single largest source of suite growth.
+1. **What behavior?** State the observable outcome in one sentence without a function
+   name. "Invalid schema exits with status 2" describes behavior; "`validate` is called
+   once" ties the test to a mechanism.
+2. **At which seam?** Choose the narrowest controlled seam exposing that behavior.
+   Prefer public entry points and injected collaborators over internals and real
+   resources. An underscore-prefixed import suggests testing through the caller or
+   questioning whether the helper should exist.
+3. **In which tier?** Use measured duration and reliability. Cheap deterministic
+   integration tests belong in the per-change gate; slow or unreliable unit tests
+   belong in a slower tier. Real processes, networks, hardware and clocks prompt
+   measurement, not automatic scheduling. See `fast-tests` for mechanics.
+4. **Which existing test is nearest?** Search by behavior, not function name.
+   Follow the authoring order below before adding another function.
 
 ## The pitfall catalogue
 
-Every row says whether a machine can catch it. `references/machine-detection.md` has
-the detector designs and how to land one; `references/pitfall-catalogue.md` has the
-full shape-by-shape treatment with the incidents behind each.
+See `references/machine-detection.md` for detector design and rollout,
+`references/pitfall-catalogue.md` for details and incidents.
 
 | # | Shape | Remedy | Machine-detectable? |
 | --- | --- | --- | --- |
@@ -112,11 +84,8 @@ full shape-by-shape treatment with the incidents behind each.
 
 ### Pitfall 5 in full: the literal kill bound
 
-This is the newest and the least guarded, because it is not an assertion, so every
-existing wall-clock guard walks straight past it. It looks responsible. A baseline
-agent given a generator whose output must be executed wrote exactly this, and
-justified the number as "an order-of-magnitude safety margin against scheduling
-contention on a loaded runner":
+Wall-clock assertion guards miss kill bounds. Even an "order-of-magnitude safety
+margin against scheduling contention on a loaded runner" can kill healthy runs:
 
 ```python
 # WRONG - a real interpreter per test, bounded by a number the author invented
@@ -130,65 +99,42 @@ def _run_generated_script(schema_definition):
     )
 ```
 
-Under a loaded runner (load average in the tens is normal on a shared box) a healthy
-run dies on that bound, the job goes red for a reason unrelated to the change, and the
-whole suite is re-run. The margin argument is the trap: no margin is large enough,
-because the bound is competing with an unbounded queue.
+No margin beats an unbounded queue. Load averages in the tens on shared
+runners can force an unrelated full suite rerun.
 
 **The remedy is ordered. Take the first step that applies.**
 
-1. **Ask why the test spawns at all.** If the behavior under test is pure logic written
-   in the project's own language, expose that logic through a callable production seam
-   and test the seam directly. Do not execute a generated script in-process as a
-   subprocess substitute: `SystemExit`, uncaught exceptions, signals, standard streams,
-   encoding, and interpreter startup can all behave differently. When any of those is
-   the contract, retain a real-process test for that distinct contract.
+1. **Why spawn?** Expose pure logic in the project's language through a callable
+   production seam and test it directly. Never substitute in-process execution of a
+   generated script for a subprocess: `SystemExit`, uncaught exceptions, signals,
+   standard streams, encoding and interpreter startup can differ. Consolidate only
+   redundant launches. Keep one real-process test per distinct process contract,
+   with separate cases where stdout, stderr, environment, signals, encoding or exit
+   behavior can vary independently.
+2. **Spawn only for a script or external binary under test.** Tier by measured
+   duration and reliability; cheap deterministic cases can run per change.
+   **No author-chosen number in any tier.** A bound healthy runs can approach is
+   a disguised performance assertion.
 
-   Consolidate only redundant launches. Keep one real-process test per distinct
-   process-level contract, with separate cases where stdout, stderr, environment,
-   signals, encoding, or exit behavior can vary independently.
+   Every test needing a bound imports one named constant from the suite's
+   test-support module, never a fixture or per-call literal. Read it from an
+   environment variable with a generous default on the order of a minute, not a
+   few seconds. Default the wrapper's `timeout` to this shared value; requiring it
+   invites dozens of arbitrary bounds.
 
-2. **Only when the subject genuinely is a script or an external binary** is a real
-   process legitimate. Tier it by measured duration and reliability: a cheap,
-   deterministic process test can stay in the per-change gate. In every tier,
-   **the author does not pick a number**. A bound that a healthy run can ever approach
-   is a performance assertion in disguise.
+   Detect true hangs before the job ceiling kills the run. Size global per-test
+   plugin caps (pytest-timeout) the same way: generous, environment-overridable,
+   never tuned to typical duration.
+3. **Fake timeout outcomes** when testing timeout handling. Raise the timeout
+   exception or return the timed-out process's exit status; never wait for expiry.
 
-   Concretely, the shared bound is one named constant in the suite's test-support
-   module, read from an environment variable with a generous default, imported by every
-   test that needs one. Not a fixture (the value is a constant, not per-test state), and
-   not a different literal per call site. Size it at the order of a minute, not a few
-   seconds: it exists to turn a true hang into a failure before a job's own ceiling
-   kills the run uninformatively. The per-test cap a test-runner plugin provides is a
-   backstop for the same purpose, sized the same way, never tuned to a test's typical
-   duration.
-
-3. **A test that must observe timeout handling fakes the timeout's outcome** instead
-   of waiting for it. Raise the timeout exception, or return the exit status a timed-out
-   process would return. Waiting out a real expiry buys no extra confidence and costs
-   the expiry every run.
-
-Two root causes worth naming, because they manufacture this pitfall at scale:
-
-- **An API that makes `timeout` a required argument** forces every test author to
-  invent a literal at every call site. Dozens of unrelated arbitrary small bounds
-  accumulate, each individually defensible. Give the wrapper a default drawn from the
-  shared helper so a test has to opt in to a number rather than opt out.
-- **A global per-test cap** (the pytest-timeout shape) is itself a wall-clock bound.
-  It is a hang detector, not a performance assertion, so size it that way: generous,
-  environment-overridable, and never tuned to "how long this test usually takes".
-
-This ties straight into the lifecycle section. Real spawns dominate the slow tail, so
-deleting an unnecessary spawn is simultaneously the robustness fix and the largest
-single wall-time win available.
+Real spawns dominate the slow tail. Removing redundant launches improves both
+robustness and wall time.
 
 ## Full coverage at the lowest honest cost
 
-100 percent is reachable with a small suite. It is usually reached with a large one
-because each uncovered line gets its own test function instead of a wider path through
-the front door. There is no cap on test count, because a cap produces omnibus tests.
-The pressure comes from the order in which you reach for things, and from a pass over
-your own tests before you stop.
+Reach 100 percent through wider public paths, not a function per line.
+Use authoring order and consolidation rather than a count cap, which invites omnibus tests.
 
 ### The authoring order
 
@@ -208,11 +154,9 @@ For any new or uncovered line, take the first step that applies.
 
 ### Red-to-green is a failing assertion
 
-`superpowers:test-driven-development` requires a failing test before production code.
-What has to fail is an assertion, under a test id you ran and watched go red for the
-right reason. A new parametrize case does that: add the case, run its id, watch it
-fail, make the change, watch it pass. So does a new assertion in an existing test.
-Neither needs a new function, and both satisfy the iron law in full.
+For `superpowers:test-driven-development`, add a case or assertion, run its test
+id, watch the assertion fail for the right reason **before** changing production
+code, then make the change and watch it pass. No new function required.
 
 **A regression guard is by default a case whose id carries the issue reference**
 (`id="trailing-separator-issue-412"`). The provenance stays greppable, and a later
@@ -238,9 +182,8 @@ consolidation can name the guard's replacement.
 
 ### The consolidation pass
 
-When coverage reaches the bar, and before declaring done, go back over the tests this
-change added. `maintaining-full-coverage` requires this as a step of its completion
-gate. Finding nothing to consolidate is a normal result; say so.
+At the coverage bar, review this change's new tests before declaring done
+(`maintaining-full-coverage` gate). Report even if nothing needs consolidation.
 
 | What you see in your new tests | Move |
 | --- | --- |
@@ -273,32 +216,23 @@ Worked cases and the full pass: `references/coverage-without-bloat.md`.
 
 ## Suite lifecycle
 
-The per-change order and pass above keep a change from adding more than it needs. The
-census catches what accumulated anyway. One real suite went from about 5,500 to about
-12,300 tests in six weeks with every gate green throughout.
+Green gates can hide growth from about 5,500 to 12,300 tests in six weeks.
 
-- **Prune by cost.** Cost concentrates in the slow tail: in one profiled suite the
-  slowest 5 percent of tests were 48 percent of wall clock. Executed item count still
-  matters through per-item runner overhead (about 3.3 ms per test item there, so 12,000
-  executed items cost roughly 40 seconds before assertions run), while function count
-  affects collection time and maintenance surface. Folding functions into parametrized
-  cases reduces maintenance surface and module collection overhead, but preserves
-  per-item execution overhead unless repeated acts, setups, or spawns are actually
-  reduced.
+- **Prune by cost.** In one suite the slowest 5 percent took 48 percent of wall
+  time. At about 3.3 ms runner overhead per item, 12,000 items cost roughly 40
+  seconds before assertions. Parametrizing reduces function count, collection and
+  maintenance, not per-item cost unless it cuts repeated acts, setups or spawns.
 - **Measure before optimizing.** `--durations`, a per-test cost census, and the
   setup/call/teardown phase split. The local profile, not another suite's ratios,
   decides the opportunity.
-- **Budget per tier, written down.** An unwritten budget is never exceeded and never
-  met.
+- **Write down a budget per tier.**
 - **Track growth as a number.** Test count and suite wall clock, recorded each census,
   with the delta since last time.
-- **Deleting is sometimes right.** An exact duplicate; a case subsumed by a
-  parametrized test that now includes it; a test of an implementation detail or of
-  production code that no longer exists; a vacuous test. "Coverage did not drop" is
-  never the whole argument: coverage cannot see assertion strength, and deleting a real
-  test changed line coverage by exactly 0.000 percent in 10 of 12 sampled cases in one
-  package. A guard for a fixed bug may be reshaped, never dropped: its named replacement
-  must still go red against the original broken behavior.
+- **Deletion candidates:** exact duplicates, cases now included in parametrized
+  tests, vacuous tests and tests of an implementation detail or of production code that no longer exists. Coverage alone
+  misses assertion strength: deleting a real test changed line coverage by exactly
+  0.000 percent in 10 of 12 samples. Reshape fixed-bug guards, never drop them:
+  a named replacement must fail against the original bug.
 - **Run a periodic census** as a maintenance task, not as a crisis response.
 
 Full procedure, census contents, and the merge-versus-delete decision:
@@ -379,21 +313,13 @@ Under a minute, on the tests in your diff.
 
 ## Integration notes
 
-**`fast-tests`** - adjacent, not overlapping. That skill fires on a slow loop and
-speeds up setup. This one fires at the moment a test is written and decides what the
-test depends on. They agree on the important thing: never buy speed by faking the
-verify. When its profile shows redundant tests, it hands the folding and deleting to
-the procedure here. When this skill says "remove the spawn", the payoff is measured
-with `fast-tests` tooling.
+**`fast-tests`** profiles slow loops, speeds setup and measures spawn savings.
+Use this skill to fold or delete redundancies its profile reveals. Never fake verification for speed.
 
-**`maintaining-full-coverage`** - downstream gate, and the link runs both ways. It
-decides whether the numbers let you declare done; this skill decides how a line gets
-covered and how the tests behind the numbers are consolidated. Its gate sends you here
-for both. Its restructure-over-exclude rule is the same lever applied to coverage that
-remove-the-dependency is applied to nondeterminism here.
+**`maintaining-full-coverage`** gates completion and routes line coverage and
+consolidation here. Restructure rather than exclude; remove uncontrolled dependencies.
 
-**`superpowers:test-driven-development`** - upstream. It owns "test first" and the
-red-green cycle, and nothing here relaxes it. Read its rules by what they protect:
+**`superpowers:test-driven-development`** owns test-first and red-green:
 
 - "No production code without a failing test first": the failing test may be a new
   case or a new assertion in an existing test, watched red and then green.
@@ -409,7 +335,5 @@ red-green cycle, and nothing here relaxes it. Read its rules by what they protec
 adding a retry, or marking a test skipped to get a green run is the shortcut it exists
 to catch.
 
-**Landing a guard** - a check that would have prevented a pitfall belongs on the main
-branch first, via its own small change, so every in-flight branch inherits it on the
-next rebase. Guards routinely flush latent violations the moment they land, which is
-most of their value.
+**Landing a guard** - land preventive checks on main first in a small separate
+change to expose latent violations and reach every in-flight branch on its next rebase.

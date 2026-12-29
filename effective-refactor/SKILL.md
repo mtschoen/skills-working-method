@@ -7,19 +7,15 @@ description: "Use when changing code shape without changing behavior: renames, s
 
 ## When to use
 
-Use when changing code shape without changing behavior - renaming or deleting symbols, changing
-signatures, extracting methods or modules, moving code, or converting a data shape - especially when
-the change must touch many call sites. Triggers: about to hand-edit the same change into several
-files, a mass rename or API migration, "update all usages", removing a widely-used function or
-config shape, a refactor that keeps breaking distant call sites, or deciding whether a change is too
-entangled to be a refactor at all.
+Use for behavior-preserving symbol renames or deletions, signature changes,
+method or module extraction, moves and data-shape conversions. Watch for
+repeated hand edits across files, mass renames, API migrations, "update all
+usages", widely used function or config removal, distant breakage and doubts
+about whether a change is too entangled.
 
-A refactor is a traversal of the code's reference graph, not a pile of text edits.
-The graph is machine-readable - refactoring tools walk it, compilers and type
-checkers enumerate it, test suites sample it - so never enumerate it by hand.
-Reading every file to find call sites and editing them one by one works on a toy
-codebase and silently stops working on a real one: it burns context, misses
-dynamic or string-based references, and gives no signal when a site is missed.
+Never enumerate the reference graph by hand: it wastes context and silently
+misses dynamic or string references. Refactoring tools traverse the graph,
+compilers and type checkers enumerate it, tests sample it.
 
 Three strategies, in escalation order:
 
@@ -31,13 +27,11 @@ Three strategies, in escalation order:
 
 ## Scope probe (always, before choosing)
 
-1. **Start from green.** Run the tests; record the baseline. Commit or stash so
-   the working tree is clean - every strategy below depends on a known-good
-   state to return to.
-2. **Count, don't read.** `grep -rn '\bsymbol\b'` (or the language's reference
-   finder) to count usages and files. Read the definition and two or three
-   representative call sites only - the tool or error surface will find the
-   rest. Reading the whole tree up front is the number-one scaling failure.
+1. **Start from green.** Run tests and record the baseline. Commit or stash
+   for a clean tree and known-good return point.
+2. **Count, don't read.** Count usages and files with `grep -rn '\bsymbol\b'`
+   or the language's reference finder. Read only the definition and two or
+   three representative call sites.
 3. **Pick the strategy.** Purely mechanical (every site gets the same change)
    and a tool exists: Strategy 1. Selective or semantic (sites diverge, shape
    changes): Strategy 2. Suspected deep entanglement: run Strategy 2 as a
@@ -45,28 +39,19 @@ Three strategies, in escalation order:
 
 ## Strategy 1: mechanical tools
 
-If the whole operation is "rename this symbol", "extract this block", "move
-this member", use a semantic tool - one invocation beats N hand edits, and the
-tool sees scopes, shadowing, and imports that regex cannot. Never regex-replace
-what a semantic tool can rename: substring collisions (`proc` inside
-`batch_proc`), same-named locals, and occurrences in strings or comments all
-corrupt silently.
+Rename a symbol, extract a block or move a member with one semantic invocation
+instead of N hand edits. It sees scopes, shadowing and imports. Never regex-replace
+what a semantic tool can rename: `proc` inside `batch_proc`, same-named locals,
+strings and comments can all change silently.
 
 Per-language tool table and invocation shapes: [references/mechanical-tools.md](references/mechanical-tools.md).
 
-Verify a mechanical pass like any other change: review `git diff` (the tool's
-idea of the operation may not be yours), run the tests, then commit that one
-operation on its own.
-
-If no tool covers the language or operation, fall through to Strategy 2 - it
-needs no tooling beyond the compiler or type checker.
+Review `git diff` (the tool's idea of the operation may not match yours), run tests, then commit the operation alone.
+If no tool covers the language or operation, use Strategy 2.
 
 ## Strategy 2: break and chase
 
-For selective or semantic changes - a signature change, a data-shape
-conversion, retiring a function, renaming only some usages - deliberately break
-the definition first and let the language's error surface hand you the
-complete, addressed to-do list.
+Use for signature changes, data-shape conversions, function retirement or partial renames.
 
 1. **Break the core.** Delete or rename the most deeply-linked symbol, change
    the signature, remove the field. Break the definition, not the call sites.
@@ -89,16 +74,12 @@ complete, addressed to-do list.
 6. **Checkpoint every green.** One refactor per commit. Never start the next
    refactor on top of a red tree.
 
-**Precondition: a fast feedback loop.** Break-and-chase iterates
-break-check-fix many times; it falls apart when each check costs minutes.
-Narrow the loop first (package-local build, targeted test file) or use
-Strategy 1.
+**Precondition: fast feedback.** If each check takes minutes, narrow the loop
+first (package-local build, targeted test file) or use Strategy 1.
 
-**Escalation - Mikado.** If the first break produces an error wave too large to
-work through, or fixing one site turns out to require a second refactor first:
-record what the errors told you as a prerequisite graph, **revert to green**,
-and do the leaf prerequisites first, each as its own small break-and-chase.
-The revert is not wasted work - the error list was the deliverable. Details in
+**Escalation - Mikado.** If the first error wave is too large or a site needs
+another refactor first, record a prerequisite graph from the errors, **revert
+to green** and tackle leaves first, each as a small break-and-chase. See
 [references/break-and-chase.md](references/break-and-chase.md).
 
 ## Strategy 3: recognizing that it is not a refactor
@@ -111,18 +92,15 @@ Signals that break-and-fix-in-place is the wrong frame:
 - The tree would stay red across sessions, or the change cannot ship as one
   reviewable unit.
 
-Then stop refactoring and plan a migration: build the replacement alongside the
-old code, route consumers over one by one (each hop is a small Strategy 1 or 2
-change), and delete the old path last, when nothing references it. For a port, diff the old
-and new public behavior before deleting, and grep the retired framework, type and API names
-(comments and docs included) expecting zero hits. This is the
-strangler-fig shape; sprout a new function or class next to the old one rather
-than untangling the old one first.
+Stop refactoring and plan a strangler-fig migration. Build the replacement
+function or class alongside the old one instead of untangling it first. Move
+consumers one by one (small Strategy 1 or 2 changes). Delete the old path last,
+once unreferenced. For ports, diff old and new public behavior before deletion
+and grep retired framework, type and API names including comments and docs for zero hits.
 
-The cheapest way to find out which frame you are in: **run the probe**. On a
-scratch branch, delete the thing you want gone, run the error surface, harvest
-the error list into the plan, and revert. Ten minutes of deliberate breakage
-answers "what would this take?" more accurately than an afternoon of reading.
+**Probe to decide:** on a scratch branch delete the target, run the error
+surface, harvest errors into the plan and revert. Ten minutes of deliberate
+breakage estimates scope better than an afternoon of reading.
 
 ## Common mistakes
 

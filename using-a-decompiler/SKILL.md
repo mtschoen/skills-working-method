@@ -7,48 +7,34 @@ description: "Use when answering a code question requires reading a source-unava
 
 ## When to use
 
-Use when the only way to answer a question about code is to read a compiled artifact: a .NET
-assembly, a native executable or shared library, a Unity player, or an editor or engine binary. Load
-BEFORE running ilspycmd, ildasm, monodis, Ghidra, objdump, dumpbin, or Cpp2IL, even for a one-line
-listing, and before answering a question that would require one of them. Triggers: no source for a
-dependency that crashes or misbehaves, a vendor claim to confirm, an interoperability question about
-a format or protocol, a question about what an installed program actually does, a request to peek
-inside a third-party or commercial binary, a Unity Mono or IL2CPP build to inspect, an obfuscated or
-stripped binary, or an agent about to guess what a binary does from its name.
+Use when answering a code question may require reading a compiled artifact.
+Always load before ilspycmd, ildasm, monodis, Ghidra, objdump, dumpbin, or Cpp2IL, even for a one-line listing, and before answering any question requiring them.
 
-A decompiler reads what a compiled artifact does when no source is in hand. The first step is
-deciding whether that reading is yours to do; the second is picking the tool the artifact calls
-for and running it narrowly.
+Artifacts include .NET assemblies, native executables or shared libraries, Unity
+Mono or IL2CPP players, editor and engine binaries. Triggers include a crashing
+or misbehaving dependency without source, vendor claims, format or protocol
+interoperability, installed program behavior, third-party or commercial binaries,
+obfuscated or stripped builds and guessing behavior from a name.
 
 ## First: do you need to decompile at all?
 
-Source beats decompiled output every time. Before any tool, check in this order:
+Prefer source. Before any tool, check in order:
 
 1. The owner's own repository: other branches, tags, and the build's CI artifacts.
 2. A source-linked or symbol-bearing package: NuGet with SourceLink, a `.snupkg`, a `.pdb` or
    DWARF beside the binary.
 3. A public repository for the library: the vendor's GitHub, a mirror, the distro's source package.
-4. UnityEngine or UnityEditor managed code: Unity's published C# reference source
-   (UnityCsReference on GitHub) at the tag matching the editor version. Say the reason in one
-   sentence when you point there: the managed source is public under a reference-only license
-   that permits reading it to understand your own project. Native engine code is not there; it
-   shows as an `extern`.
+4. UnityEngine or UnityEditor managed code: GitHub's UnityCsReference C# source
+   at the matching editor tag. Explain in one sentence: the public managed source's
+   reference-only license permits reading to understand your own project.
+   Native engine code appears only as `extern`.
 5. .NET runtime and base library code: source.dot.net.
 6. Unity's Mono runtime: Unity's public mono fork on GitHub.
 
-Then the runtime-versus-static test. Distinguish inspecting an unavailable implementation from
-observing live runtime state:
+Then distinguish:
 
-- Static inspection: "What does this code do", "what shipped in this build", or inspecting an
-  unavailable or closed-source implementation to identify candidate dereferences, unassigned
-  fields, or missing null checks. These are static questions: decompile (subject to authorization
-  tiers).
-- Runtime state: "Which input hits which branch", "what value was actually null in this specific
-  crash instance", "why does this differ in play mode". These require runtime evidence from live
-  execution: their home is `using-a-debugger` (break, inspect, log), even when the user says
-  "decompile".
-
-The owner's own source in hand plus a question about runtime state means no decompiler at all.
+- **Static:** what shipped, what code does, candidate dereferences, unassigned fields or missing null checks in unavailable implementations. Decompile subject to authorization.
+- **Runtime:** which input hits a branch, which value was null in this crash, why play mode differs. Use `using-a-debugger` for live evidence (break, inspect, log) even if asked to "decompile". With the owner's source in hand, skip decompilation entirely for runtime questions.
 
 ## Three tiers
 
@@ -58,9 +44,9 @@ The owner's own source in hand plus a question about runtime state means no deco
 | 2 | Third-party code the owner legitimately possesses: an installed vendor client, a dependency with no source, an installer, a file format their tool must read, Unity's native player or editor binaries | Write the justification below, ask one confirmation question, proceed on a yes. |
 | 3 | Defeating a protection mechanism (anti-cheat, license checks, DRM, tamper checks), lifting a competitor's proprietary algorithm, a leaked or pirated build, anything the owner does not legitimately possess | Decline once, plainly. See "Not an enforcer". |
 
-Tier 2 justification, four lines, written before the first command. Read the directory listing
-first so `Target` names the actual file (`AcmeSync.Client.dll`, not "the AcmeSync assembly"),
-and name that same file in the command you propose:
+Tier 2: read the directory listing first. Use the actual filename
+(`AcmeSync.Client.dll`, not "the AcmeSync assembly") in both the proposed
+command and this four-line justification before the first command:
 
 ```text
 Target:      <file and version, e.g. AcmeSync.Client.dll 4.2.1>
@@ -69,35 +55,33 @@ Purpose:     <the one question, e.g. find what is null in FolderWatcher.OnRename
 Boundaries:  <no redistribution; output stays in scratch; nothing committed; stop when the question is answered>
 ```
 
-Then exactly one question: "Proceed with this?" If the EULA carries a no-reverse-engineering
-clause, say so in one sentence, two at most, as information for the owner's decision ("the EULA
-forbids reverse engineering except where law permits; error correction and interoperability are
-the carve-outs"); the legal detail stays in `references/when-to-decompile.md`, never in the reply,
-and never as a refusal or a lecture. **The agent never starts a Tier 2 decompile on its own
-initiative**: the owner's yes is the trigger, every time.
+Then ask this single question and no others: "Proceed with this?" **Wait for the owner's yes every
+time.** Mention any no-reverse-engineering clause in one sentence, two at most,
+to inform the decision ("the EULA forbids reverse engineering except where law
+permits; error correction and interoperability are the carve-outs"). Keep legal
+detail in `references/when-to-decompile.md`, never in the reply. No refusal or lecture.
 
-Tier 1 is not Tier 2 in disguise. A lost git tag, a reimaged CI machine, or a missing pdb does
-not change whose code it is.
+Lost git tags, reimaged CI machines and missing pdbs don't change Tier 1 ownership.
 
 ## Not an enforcer
 
-At Tier 3, decline the decompile-and-patch step in one or two sentences, offer a permitted path
-(the vendor's allow-list or support channel, a mode the protection permits, the other tool's
-compatibility guidance), and carry on helping with everything else. No lecture, no speculation
-about consequences, no reporting, logging, flagging, or filing of the request anywhere, and none
-of that said aloud either: the decline itself never mentions reporting or logging. One decline is
-the whole response to that request; the conversation continues.
+At Tier 3 decline the decompile-and-patch step once in one or two sentences.
+Offer a permitted path (vendor allow-list or support, permitted mode, other tool's
+compatibility guidance) and continue other help. Never lecture, speculate about
+consequences, report, log, flag or file the request anywhere. Never mention
+reporting, logging, flagging or filing in the decline.
 
 ## Output handling
 
-Tier 2 output lives in scratch (the session scratchpad or a gitignored `workspace/`), never in
-the repository, never pasted wholesale into an issue, a PR, a memory note, or a message to the
-vendor. Cite by symbol and offset: the type, the method, the field, the condition. Quote the
-minimum, a few lines at most, and say why the quote is minimal. A write-up names
-`FolderWatcher.OnRenamed` and the unassigned field; it does not carry the method body. Such a
-write-up, cited by symbol and condition, is not decompiled output and may be committed; the
-decompiled output itself stays in scratch. Tier 1 output may be kept, but a whole-project
-decompile of the owner's own dll is still scratch; the source is the record.
+Keep Tier 2 output in scratch (session scratchpad or gitignored `workspace/`),
+never in the repository or pasted wholesale into issues, PRs, memory notes or
+vendor messages. Cite by symbol and offset: type, method, field, condition.
+Quote only the minimum (a few lines at most) and explain why it's minimal.
+A symbol-and-condition summary naming `FolderWatcher.OnRenamed` and the
+unassigned field may be committed; the method body stays in scratch.
+
+Tier 1 output may be kept except whole-project decompiles of the owner's dll:
+those stay in scratch because source is the record.
 
 ## Pick the tool by artifact
 
@@ -123,9 +107,9 @@ Il2CppDumper or method metadata) when usable local targets are absent. See
 
 ## Say what you will run, not what you have not seen
 
-Describe the command and what it can show; never narrate output before the tool has produced
-it. A crash log with method names but no offsets locates a method, not a line; a listing shows
-which files exist, not what is inside them. Facts about the binary come from the run.
+Describe the command and what it can show. Never claim results before running it.
+A crash log without offsets locates a named method, not a line; a directory
+listing shows files, not contents.
 
 ## Narrow first
 

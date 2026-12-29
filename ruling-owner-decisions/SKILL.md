@@ -7,31 +7,25 @@ description: "Use when asked to work through, burn down, triage, or walk a forge
 
 ## When to use
 
-Use when the task is a queue: several forge issues carry the repo's decision label (for example
-`owner-decision`) and the owner wants them cleared. Also use before sending the owner any message
-about one of those issues. A single question that arose mid-task is not a queue walk; ask it in
-plain words and carry on.
-
-Most items in such a queue are not decisions. They are settled, shipped, hypothetical or hands-on
-work that nobody closed. The owner's time goes to the few that are real, one cluster at a time.
+Use to clear a forge decision queue (e.g., `owner-decision`) and before any
+message to the owner about those issues. Not for a single question that comes up mid-task.
+Ask that plainly and continue. Reserve owner time for real decisions, one cluster at a time.
 
 ## Order the queue
 
-Take priority from the repo's own goals or plan file: milestones in the order the plan lists them,
-the active milestone first. Inside a milestone, an issue that blocks other issues goes ahead of its
-peers. Items with no milestone go last.
+Follow the repo's goals or plan file: milestones in the order the plan file lists
+them (active milestone first), blockers first within each milestone, items without
+milestones last.
 
 ## Research each item before asking
 
 For every item, in this order:
 
-1. Read the whole thread: the body and every comment, every page, never a truncated read. The live
-   question may have changed in a late comment; ask the current question, not the body's.
-2. Check whether the owner already ruled: in the thread, in a linked pull request, or in a comment
-   an agent recorded as an owner ruling.
-3. Check whether the work shipped: the pull request merged, and the code on the main branch does
-   the thing now.
-4. Check whether it is a decision at all (see the routing table).
+1. Read the entire body and every comment on every page, never truncated.
+   Ask the current question; a late comment may supersede the body.
+2. Check for owner rulings in the thread, linked pull requests and agent-recorded comments.
+3. Verify shipment: the pull request merged **and** main now does the work.
+4. Check whether a decision remains using the routing table.
 
 ## Route each item
 
@@ -49,19 +43,15 @@ Take the first row whose predicate holds.
 | A hypothetical: no observed incident, log or reproduction | Comment asking for evidence, remove it from the decision queue, and close it as reopenable. |
 | Otherwise | It is a real decision. Cluster it (next section), then ask. |
 
-Do the closes and moves before writing to the owner. Closing an item that needs no ruling is an
-agent's step, not the owner's, and that holds when the owner is away too: close it, provided the
-closing comment says what was checked and what was not, and the issue can be reopened. Do not leave
-it open or reopen it as "the owner's step". The exception: where closing means declining a feature
-the thread recommended or left open, it is still a real yes-or-no for the owner.
+Close and move items before messaging the owner. Even while the owner is away,
+close items needing no ruling if reopenable and the comment states what was
+and wasn't checked. Never leave or reopen them as "the owner's step".
+Declining a feature the thread recommended or left open still needs an owner yes-or-no.
 
 ## Cluster the real decisions
 
-Once every item is researched and routed, group the remaining real decisions by the underlying
-choice they share. One overarching decision or design choice often settles several issues at once
-or makes them moot. Before grouping, cross-check each item against recorded rulings and landed code
-again, since a cluster's choice may already be decided. The unit the owner sees is the cluster, not
-the issue.
+After researching and routing everything, recheck each item against rulings and
+landed code. Group remaining decisions by shared choice for the owner.
 
 - Each cluster is one decision that names every issue it settles.
 - When items in one cluster differ in what closing forgoes (nothing, a small "not now", a declined
@@ -70,12 +60,11 @@ the issue.
 
 ## The closing comment
 
-A closing comment has three parts: what was checked, what was not checked, and why the issue had
-stayed open (for example the pull request said "Refs" instead of a closing keyword, or its closing
-keyword named a sibling issue). It reports only what the owner actually said, in the owner's
-words, and only when the thread holds them. Never write a close keyword (fix, close, resolve)
-directly before an issue reference in a comment; some forges close the target when a pull request
-merges.
+Give three parts: what was checked, what wasn't and why the issue stayed open
+(e.g., "Refs" instead of a closing keyword, or a keyword naming a sibling).
+Attribute only the owner's exact words present in the thread. Never put a
+closing keyword (fix, close, resolve) directly before an issue reference in a
+comment; some forges close the target on merge.
 
 ## The message to the owner
 
@@ -85,20 +74,23 @@ this order:
 1. **Closed without asking** (omit if none): one line per item, a full link plus what it was in
    plain words.
 2. **Exactly one decision** (one cluster), written as:
+
    - what the work is, in plain words, before any identifier;
    - what is stuck on it: name each issue the choice settles or blocks, and the milestone;
    - the options, each with its practical consequence;
    - what was verified and what was not;
    - a recommendation and the reason for it.
+
 3. **Last line: one question** naming the options, shaped "Should X (my recommendation), or Y?"
 
-The decision part is 150 to 250 words, the length of the worked example below. Each option is
-one or two sentences: what happens, then what it costs. Measurements, line counts and history stay
-on the issue; when the thread lacks them, post them there as a comment and keep the message short.
+Use 150 to 250 words for the decision, the length of the worked example below.
+Give each option one or two sentences:
+outcome, then cost. Keep measurements, line counts and history on the issue;
+post missing details there as a comment.
 
-The message names no other cluster beyond the optional one-line index; a count ("six more after this") is fine. Every issue or
-pull request is a full link with a plain-words gloss. Every technical term is replaced by plain
-words, or explained in a few words where it first appears.
+Name no other cluster outside the optional index; a count ("six more after this")
+is fine. Give every issue and pull request a full link and plain-words gloss.
+Replace technical terms or explain each briefly at first use.
 
 ### Worked example
 
@@ -143,19 +135,9 @@ references that issue with a closing keyword in its own closing line, so the iss
 
 ## Common mistakes
 
-- Asking about an item the thread, a pull request or the main branch already settled.
-- Asking issue by issue when one choice settles several; bring the cluster, naming every issue.
-- Blurring items in a cluster whose closing forgoes different things (nothing, "not now", a declined feature).
-- Treating a bundle issue as one item instead of routing each sub-item.
-- Leaving a no-ruling close, or reopening one, as "the owner's step".
-- Asking the owner to confirm the owner's own recorded words, or to answer a dated check-in.
-- Citing a stated default and asking the owner to confirm it anyway.
-- Queueing a hypothetical for the owner instead of asking for evidence and closing it.
-- Posing an owner's hands-on checklist as a decision.
-- Sending several decisions at once, or previewing the next ones.
-- Writing the decision as a briefing of several hundred words; the owner answers a short one faster.
-- Asking the body's old question after a late comment changed it.
-- Naming issues by bare number, or leaving technical terms unexplained.
-- Leaving a settled issue open without saying why it stayed open.
-- Closing comments that speak for the owner.
-- Carrying on with other work after the owner replied.
+- Asking stale or settled questions, reconfirming recorded words or stated defaults.
+- Routing a bundle whole, asking per issue instead of per choice, or blurring different sacrifices.
+- Leaving or reopening settled work for the owner, omitting why it stayed open or speaking for the owner.
+- Sending hypotheticals, checklists or dated check-ins as decisions.
+- Multiple decisions, previews, several hundred words of briefing, bare numbers or unexplained terms.
+- Continuing other work after a reply.

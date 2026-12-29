@@ -7,12 +7,11 @@ description: "Use when a codebase needs simplification: pre-release cleanup, dea
 
 ## When to use
 
-Use when the question is "is this the simplest thing that does the job?" over a whole repository or
-area, rather than one change. Triggers: "are we really done with release readiness?", "if we had
-designed this from scratch, is this where we would have ended up?", a line count that alarms the
-owner, a library that grew through pivots, "find dead code, stale docs, duplicate APIs that do the
-same thing but different", a cleanup pull request that adds more than it removes, or a lane about
-to recommend deleting a script, member or test because nothing calls it.
+Use for repository or area reviews, not single changes; also when a lane or review is about to delete something because nothing calls it.
+Triggers include release readiness, "would we design it this way from scratch?",
+alarming line counts, libraries grown through pivots, dead code, stale docs,
+duplicate APIs, cleanup PRs adding more than they remove and proposed deletion
+of uncalled scripts, members or tests.
 
 Not for: executing one agreed change across call sites (effective-refactor), coverage and lint
 gates (maintaining-full-coverage), or catching shortcuts in your own draft (escalate-over-shortcut).
@@ -28,34 +27,30 @@ this is what from-scratch looks like" is a valid verdict. Do not manufacture fin
 A pass is a wave: audit, rank, file, fix, land, re-audit. Judgment stays in the orchestrator seat;
 reading and drafting go to lanes.
 
-1. **Frame the lens in one owner question** and name what earlier waves already fixed, so lanes
-   verify against the current tree instead of refiling. Example lenses: from-scratch design;
-   consumer-specific features hiding in a library; two members for one job; parameters with one
-   value at every call site; options no caller sets; names that do not say what the member does.
-2. **Fan out read-only audit lanes by area**, one shared preamble plus one scoped brief each
-   (template in [references/audit-lane-brief.md](references/audit-lane-brief.md)). Every usage
-   claim carries `path:line`, the exact grep command and its count, or the label `unverified`.
-   At most twelve to fifteen findings per lane, and a mandatory "Checked and fine" section so
-   coverage is known. An empty findings section with a thorough checked-and-fine section is a
-   good report.
-3. **Reconcile, then rank.** When parallel lanes report, one reconciliation lane merges the
-   reports, de-duplicates findings that name the same cause, and cross-checks conflicting claims
-   into one list before anything is filed. Rank that list by cross-lane convergence, then re-grep
-   every count in the orchestrator seat before quoting it anywhere. Lane counts drift from the
-   tree within hours.
-4. **Verify the strongest claims adversarially**: give one lane the top claims with the
-   instruction to refute them with its own evidence. A verdict table with uniform wording is
-   worthless; one refutation with evidence is worth ten confirmations. Each verified finding
-   carries two extra fields:
+1. **Frame one owner question.** Name prior fixes so lanes check today's tree
+   instead of refiling. Lenses: from-scratch design, consumer features in a
+   library, two members for one job, parameters passed the same value at every call site, unset options, vague names.
+2. **Fan out read-only area audits** with a shared preamble and scoped briefs
+   ([references/audit-lane-brief.md](references/audit-lane-brief.md)). Each usage
+   claim needs `path:line`, the exact grep command and count, or `unverified`.
+   At most twelve to fifteen findings per lane. Require "Checked and fine"
+   to show coverage; a thorough section with no findings is valid.
+3. **Reconcile, then rank.** Before filing, one lane merges parallel reports,
+   deduplicates by cause and cross-checks conflicts into one list. Rank by
+   cross-lane convergence. The orchestrator must re-grep every count before
+   quoting it anywhere; counts drift within hours.
+4. **Challenge top claims.** Have one lane refute them with independent evidence.
+   Uniform verdict wording proves nothing; one evidenced refutation beats ten
+   confirmations. Add two fields per verified finding:
+
    - `origin`: the change that introduced it, one of original gap, refactor left old path, port or
      migration, added beside existing, doc drift, review iteration, parallel work, unknown (decide
      from commit messages and diffs, never from the date alone). Tallied across a wave, origins
      show which prevention check to add to briefs and reviews.
    - `test`: whether an existing test would have caught it (name it), or none.
 
-   A claim that would block a release is probed, not argued: run it in a throwaway worktree with a
-   throwaway test (or the built program) and rule on the observed result. REPRODUCED,
-   NOT REPRODUCED and COULD NOT PROBE are all valid outcomes.
+   Probe release blockers in a throwaway worktree with a throwaway test or the
+   built program. Rule on observation: REPRODUCED, NOT REPRODUCED or COULD NOT PROBE.
 5. **Tier the findings**: fix now; owner ruling needed (facts, never removal recommendations);
    defer.
 6. **File each finding as an issue** with the filing-issues contract, adding one sentence on what
@@ -65,21 +60,20 @@ reading and drafting go to lanes.
 7. **Bring decisions to the owner one per turn, with the inventory attached**: every instance of
    the same pattern across the surface, earlier rulings, outside guidance, and one proposed
    consistent rule. Record the ruling in the repository's decision log in the same change.
-8. **Implement in lanes under a fixed contract**
-   ([references/fix-lane-brief.md](references/fix-lane-brief.md)): fresh worktree, base commit
-   verified as the first action, targeted tests while iterating, one pull request per finding.
-   A finding that came from reading code is unproven: the lane writes the failing test first and
-   may answer NOT REPRODUCED without touching product code, which is a welcome result. A fix that
-   comes back far larger than the finding warrants goes to a reduction lane (same brief file).
+8. **Implement in lanes** under [references/fix-lane-brief.md](references/fix-lane-brief.md):
+   fresh worktree, verify base commit first, targeted tests during iteration,
+   one pull request per finding. Treat code-reading findings as unproven: write the
+   failing test first. NOT REPRODUCED without product edits is welcome. Send
+   disproportionate fixes to a reduction lane under the same brief.
 9. **Gate removals mechanically, not by prose**: an approval test that pins the public surface,
    a test that every public member has a production or sample caller, a CI step that at least
    parses every maintained script. Never a regex, reflection or IL guard over source text.
 10. **Audit the cleanup pull requests before merging them**, classifying every removed unit
     ([references/removal-classification.md](references/removal-classification.md)). The next
     wave names what this one fixed.
-11. **Cold-read the result**: give a lane with no prior context the final code area (or the final
-    list) and ask what it cannot follow, what looks left over, and what a name fails to say. Its
-    confusion is a finding; a reader who follows everything is the closing evidence for the wave.
+11. **Cold-read:** ask a fresh lane with no prior context what it can't follow in the final area or list,
+    what looks left over and what names fail to convey. Confusion is a finding;
+    full comprehension is closing evidence.
 
 ## Deciding a removal
 
@@ -100,12 +94,11 @@ reading and drafting go to lanes.
 
 ## Compatibility and deadlines
 
-Read the repository's compatibility policy before the first verdict. Where it says no backward
-compatibility: delete in place, no obsolete attribute, no dual read paths, no "next breaking
-release", and never ask whether to preserve compatibility. Where no policy exists, ask the owner
-once as a policy question, not per item. A release date never defers a cleanup: everything that is
-not a new feature lands before the release, and ship-or-defer is the owner's question to raise,
-not yours.
+Read repository policy before the first verdict. No backward compatibility:
+delete in place, no obsolete attribute, dual read paths, "next breaking release"
+or asking whether to preserve compatibility. No policy: ask the owner once,
+not per item. Land all non-feature cleanup before release regardless of date.
+Only the owner raises ship-or-defer.
 
 ## Red flags
 

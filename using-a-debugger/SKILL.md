@@ -5,46 +5,33 @@ description: "Use when any C#/C++ or similar runtime work needs a debugger or me
 
 # Using a Debugger
 
-A debugger lets you stop a running program at a chosen point and read its real state -
-locals, arguments, the call stack, memory - instead of guessing from the source or
-sprinkling print statements. Reach for it when reading code and adding logs is not
-converging.
+When reading code and adding logs stop helping, pause execution and inspect
+actual locals, arguments, stack and memory.
 
 ## When to use
 
-Use for ANY debugger or memory-forensics work in C#/C++ (and similar native/managed runtimes) - not
-just bug hunts: verifying runtime behavior, inspecting a healthy process, heap/GC analysis (SOS,
-dumpheap, gcroot, "who holds a reference to this object"), and post-mortem core-dump analysis. Load
-BEFORE running lldb, gdb, cdb, netcoredbg, dotnet-dump, or createdump - even for a one-shot batch
-command. Covers scripted/batch debugging, a persistent live-session driver, and the classic traps:
-hanging attach on large binaries (symbol preload), live-attach vs core-dump tradeoffs, finding the
-right PID. Triggers: a crash or wrong value you cannot localize by reading code, an exception with
-no clear origin, wanting to inspect memory/locals at a specific point, or a leak/rooting question.
-
-**Load this skill before running `lldb`, `gdb`, `cdb`, `netcoredbg`, `dotnet-dump`, or
-`createdump` - even for a one-shot batch command.** The situations it serves:
+For **any** C#/C++ or similar native/managed debugging or memory forensics,
+load before lldb, gdb, cdb, netcoredbg, dotnet-dump, or createdump, even for one command.
+This includes batch runs, live sessions, post-mortem core dumps, PID selection,
+symbol preload hangs and choosing live attach versus dumps.
 
 - A crash or wrong value you cannot localize by reading the code.
 - An exception with no clear origin.
 - You need to inspect locals, arguments, or memory at a specific point in execution.
 - Print-debugging would mean many rebuild-and-rerun cycles to bisect the state.
-- **Not a bug at all**: verifying claims about runtime behavior, inspecting a *healthy*
-  process, or answering "who is holding a reference to this object?" (leaks, GC roots,
-  heap composition). See `references/memory-forensics.md`.
+- Verifying runtime claims, inspecting a *healthy* process or asking "who is
+  holding a reference to this object?" (leaks, GC roots, heap composition;
+  SOS, dumpheap, gcroot). See `references/memory-forensics.md`.
 
 ## When NOT to use
 
 - A one-line, obvious bug a single log line settles - just fix it.
-- A static question about a binary with no source ("what does this code do", "which version
-  shipped"): that is `using-a-decompiler`, which also decides whether the artifact is yours
-  to read. The debugger answers what happens at runtime.
-- This is the *tooling* arm, not the *process*. The thinking - reproduce, form a
-  hypothesis, isolate - belongs to `superpowers:systematic-debugging`. Use that to decide
-  *what* to investigate; use this skill to *observe* it. Do not aimlessly single-step.
+- Static questions about sourceless binaries ("what does this code do", "which
+  version shipped") and permission to read them belong to `using-a-decompiler`.
+- Use `superpowers:systematic-debugging` to reproduce, hypothesize and isolate
+  what to investigate. Use this skill to observe it.
 
 ## The loop
-
-The debugger serves a hypothesis. Every breakpoint should be able to confirm or refute one:
 
 1. Form a hypothesis about what is wrong (via `superpowers:systematic-debugging`).
 2. Pick the breakpoint that would confirm or refute it - the line where the suspect state
@@ -57,55 +44,48 @@ If you find yourself stepping without a question in mind, stop and go back to st
 
 ## Break on the exception
 
-When the bug is an exception with no clear origin (a `NullReferenceException` from a deep
-stack, a C++ `throw` you cannot localize), do not guess a line breakpoint. Tell the debugger
-to stop the moment the exception is thrown - it halts you at the throw site with the null (or
-bad argument) live in scope. This is the first move for "exception, no clear origin." Per
-debugger: netcoredbg `catch throw *` (scripted CLI) or `raw -break-exception-insert throw *`
+Unknown origin (deep `NullReferenceException`, unlocated C++ `throw`)? First
+break at throw, not a guessed line, while the null or bad argument is in scope.
+Use netcoredbg `catch throw *` (scripted CLI) or `raw -break-exception-insert throw *`
 (through the driver, which runs MI), gdb `catch throw`, lldb `break set -E c++`, cdb
 `sxe eh`/`sxe clr`. Full grammar, stages (throw vs unhandled), a worked NRE example, and the
 Windows lldb nuance are in `references/break-on-exception.md`.
 
 ## Trigger a breakpoint from code
 
-When the moment you care about is one the debugger cannot easily reach from outside - the
-distinguishing condition is expressible only in code, the process is launched indirectly so
-you cannot attach in time, or a line breakpoint would stop on every iteration of a hot path -
-put the breakpoint *in the source*. A one-line call raises a debugger trap when execution
-reaches it; guard it with the real condition, rebuild, and run under the debugger. Per
-language: C# `System.Diagnostics.Debugger.Break()` (or `Debugger.Launch()` when nothing is
+For code-only conditions, indirect launches too fast to attach or hot paths
+that would stop on every iteration, add a one-line source trap guarded by the
+real condition. Rebuild and run under the debugger. Use C#
+`System.Diagnostics.Debugger.Break()` (or `Debugger.Launch()` when nothing is
 attached yet; guard with `Debugger.IsAttached`), native `__debugbreak()` (MSVC) /
-`raise(SIGTRAP)` (POSIX) / `__builtin_debugtrap()` (Clang), Python `breakpoint()`. It is a
-source edit: rebuild is required and you must remove it (or guard it inert) before shipping.
+`raise(SIGTRAP)` (POSIX) / `__builtin_debugtrap()` (Clang), Python `breakpoint()`.
+Remove the trap or guard it inert before shipping.
 Full table, the `Debugger.Break` vs `Launch` distinction, worked examples, and the
 `__builtin_trap` pitfall are in `references/programmatic-breakpoints.md`.
 
 ## Mode decision
 
-**Start scripted.** Feed the debugger a fixed command list, run it non-interactively, read
-the captured output. Reliable, reproducible, CI-friendly. Use it whenever the breakpoint
-location is known. See `references/scripted-batch.md`.
+**Start scripted.** Whenever the breakpoint is known, run a fixed command list
+non-interactively and read the captured output. See `references/scripted-batch.md`.
 
-**Escalate to a live session** only when you do not yet know where the bug is and must
-follow state interactively - where you look next depends on what you just read. The shipped
-driver (`scripts/dbg-session.py`) holds the debuggee alive across separate tool calls. See
-`references/interactive-sessions.md`.
+**Escalate to live** only when the bug's location is unknown and each observation
+determines the next step. `scripts/dbg-session.py` keeps the debuggee alive
+across calls. See `references/interactive-sessions.md`.
 
 ## Memory forensics: dumps over live attach
 
-When the question is about *state*, not *control flow* - leaks, GC roots, heap
-composition, "what pins this object" - you usually do not want a live session at all.
-Live attach to a large debug binary can hang for 10+ minutes on symbol preload
-(mitigation: `settings set target.preload-symbols false` /
-`settings set symbols.load-on-demand true` before `process attach`), and it freezes the
-target while you type. Prefer an offline snapshot: `createdump --withheap PID` (ships
-with the .NET runtime; snapshots a multi-GB process in seconds, target keeps running)
-then `dotnet-dump analyze` with SOS commands (`dumpheap -type`, `gcroot`, `dumpobj`,
-`eeheap -loader`) - SOS reads managed state through the DAC, so it works on release
-runtimes with no native symbols. PID trap: `pgrep -f NAME | head -1` often returns your
-own shell wrapper, not the target - use `pgrep -x BINARY`. Full workflow, SOS setup, and
-gcroot-at-scale techniques
-in `references/memory-forensics.md`.
+For *state* (leaks, roots, heap composition, "what pins this object") rather
+than control flow, prefer an offline snapshot. Live attach freezes the target
+while you type; symbol preload on large debug binaries can hang for 10+ minutes.
+Mitigate with `settings set target.preload-symbols false` /
+`settings set symbols.load-on-demand true` before `process attach`.
+
+Use `pgrep -x BINARY`; `pgrep -f NAME | head -1` often finds the shell wrapper.
+Run `createdump --withheap PID` (ships with .NET; snapshots multi-GB processes
+in seconds, target keeps running), then `dotnet-dump analyze` with SOS
+(`dumpheap -type`, `gcroot`, `dumpobj`, `eeheap -loader`). SOS reads managed
+state through the DAC even on release runtimes without native symbols. See
+`references/memory-forensics.md` for setup, workflow and gcroot at scale.
 
 ## Debugger selection
 
@@ -164,9 +144,8 @@ unresolved and the next `run` hangs.
 
 ## netcoredbg: three command vocabularies, never mixed
 
-netcoredbg has two interpreters, and the driver adds a verb layer on top. Each command
-belongs to exactly one of these; combining them invents commands that do not exist (e.g.
-`raw catch throw *`, `-catch-throw`, or `local`/`bt` in a CLI file):
+Keep netcoredbg's two interpreters and the driver's verbs separate.
+`raw catch throw *`, `-catch-throw` and CLI-file `local`/`bt` are invalid.
 
 | Where you are | Vocabulary | Examples |
 |---|---|---|
@@ -174,7 +153,6 @@ belongs to exactly one of these; combining them invents commands that do not exi
 | The driver (`dbg-session.py send`) | **uniform verbs** | `break F:L`, `local NAME`, `bt`; `raw <MI>` for anything else |
 | Inside `raw ...` (the driver runs MI) | **MI**, dash-prefixed | `-break-insert F:L`, `-var-create N * N`, `-break-exception-insert throw *` |
 
-In a scripted CLI file read locals with `print NAME` and the stack with `backtrace` - the
-driver verbs `local`/`bt` are NOT netcoredbg commands. Through the driver, break on an
-exception with `raw -break-exception-insert throw *`, never `raw catch throw *` (`raw` runs
-MI; `catch throw` is CLI syntax). Full tables in `references/netcoredbg-dotnet.md`.
+Scripted CLI: `print NAME` reads locals; `backtrace` shows the stack.
+Driver exception break: `raw -break-exception-insert throw *`. `raw` runs MI;
+`catch throw` is CLI syntax. Full tables in `references/netcoredbg-dotnet.md`.
