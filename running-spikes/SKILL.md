@@ -143,7 +143,7 @@ When the spike yields keep-able code, present three options:
 
 > "The hello-world is working and matches what your `<component>` needs. Three options:
 >
-> 1. **Promote** - move `.agents/spikes/<slug>/probe.py` into `<destination-path>` as the foundation. From there it re-engages TDD/smoke-test/coverage as normal production code.
+> 1. **Promote** - move `.agents/spikes/<slug>/probe.py` into `<destination-path>` as the foundation. From there it re-engages TDD/smoke-test/coverage/lint as normal production code.
 > 2. **Keep iterating** - refine in scratch first.
 > 3. **Leave as scratch** - I have what I need; the spike note is saved.
 >
@@ -158,9 +158,10 @@ Spike code is exempt from:
 - `superpowers:test-driven-development` - no red-green-refactor; this isn't production.
 - `smoke-test` - the spike *is* the smoke test for the question.
 - `maintaining-full-coverage` - out of scope until promotion.
+- `running-linters` - out of scope until promotion.
 - `superpowers:verification-before-completion` - the spike's "completion" is "the answer," not "the code is shipped."
 
-All four re-engage on promotion into the project tree.
+All five re-engage on promotion into the project tree.
 
 ## Examples
 
@@ -196,7 +197,7 @@ All four re-engage on promotion into the project tree.
 
 > Agent (after a spike that yielded a working `redirect_client.py`): "The hello-world is working and matches what your order service needs. Three options:
 >
-> 1. **Promote** - move `.agents/spikes/httpx-redirect-schemes/probe.py` into `src/clients/http_client.py` as the starting foundation. From there it re-engages TDD/smoke-test/coverage as normal production code.
+> 1. **Promote** - move `.agents/spikes/httpx-redirect-schemes/probe.py` into `src/clients/http_client.py` as the starting foundation. From there it re-engages TDD/smoke-test/coverage/lint as normal production code.
 > 2. **Keep iterating** - refine in scratch first.
 > 3. **Leave as scratch** - I have what I need; the spike note is saved.
 >

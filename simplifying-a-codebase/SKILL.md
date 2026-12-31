@@ -13,8 +13,8 @@ alarming line counts, libraries grown through pivots, dead code, stale docs,
 duplicate APIs, cleanup PRs adding more than they remove and proposed deletion
 of uncalled scripts, members or tests.
 
-Not for: executing one agreed change across call sites (effective-refactor), coverage and lint
-gates (maintaining-full-coverage), or catching shortcuts in your own draft (escalate-over-shortcut).
+Not for: executing one agreed change across call sites (effective-refactor), coverage gates
+(maintaining-full-coverage), lint and analyzer runs (running-linters), or catching shortcuts in your own draft (escalate-over-shortcut).
 
 ## Core principle
 

@@ -37,7 +37,8 @@ pass: fast-tests owns measured slow loops and suite performance.
 | Situation | Skill that owns it |
 | --- | --- |
 | The inner loop is slow and you need to speed up setup, fixtures, parallelism, tiering | `fast-tests` |
-| Coverage percentage, lint findings, the report file, whether you may declare done | `maintaining-full-coverage` |
+| Coverage percentage, the report file, whether you may declare done | `maintaining-full-coverage` |
+| Linters, analyzers and type checkers: running them and handling findings | `running-linters` |
 | Whether a failing test comes before the code at all | `superpowers:test-driven-development` |
 | Confirming the product works after a change | `smoke-test` |
 | No honest test is reachable and you are tempted to fake one | `escalate-over-shortcut` |

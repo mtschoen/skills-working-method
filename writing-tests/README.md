@@ -67,7 +67,7 @@ writing-tests/
 
 ## Related skills
 
-- [`maintaining-full-coverage`](https://github.com/mtschoen/skills-maintaining-full-coverage) - downstream gate. Meaningful tests remain subject to the coverage and lint bar, and its gate sends the agent back here for how to cover a line and for the consolidation pass.
+- [`maintaining-full-coverage`](https://github.com/mtschoen/skills-maintaining-full-coverage) - downstream gate. Meaningful tests remain subject to the coverage bar (and to `running-linters` for static checks), and its gate sends the agent back here for how to cover a line and for the consolidation pass.
 - [`smoke-test`](https://github.com/mtschoen/skills-smoke-test) - downstream layer. Test authoring does not replace product-level verification.
 - [`escalate-over-shortcut`](https://github.com/mtschoen/skills-escalate-over-shortcut) - partner skill for when no honest test is reachable and a skip or weakened assertion is tempting.
 - `superpowers:test-driven-development` - upstream. Writing-tests assumes the red-green sequence is already in progress.
