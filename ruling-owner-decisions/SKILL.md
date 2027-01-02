@@ -124,7 +124,9 @@ research, then re-ask in the same shape. Applying an answer means:
 
 1. Post an "Owner ruling" plus the date comment on the issue, quoting the owner's own words.
 2. Remove the decision label.
-3. Close the issue, or release it for an agent to build, as the ruling implies.
+3. Close the issue, or release it for an agent to build, as the ruling implies. Recording a ruling does not release the work: on a repository that
+   [pr-crew](https://github.com/mtschoen/schoen-lab) works, also swap any hold label for `agent-ready`, run `pr-crew skip` on a job parked for that
+   issue (check its worktree first for unpushed work), and confirm with `pr-crew drain-order` that the issue is listed.
 4. Only then bring the next item.
 
 ## When an agent must take defaults
